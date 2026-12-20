@@ -1,6 +1,6 @@
 {
   "scenario": "default",
-  "generated_at": "2026-12-20T17:49:15Z",
+  "generated_at": "2026-12-20T17:53:39Z",
   "rto_seconds": 60.0,
   "rpo_seconds": 300.0,
   "timing_mode": "real",
@@ -934,11 +934,160 @@
     ],
     "spof": []
   },
+  "authorization_tests": {
+    "items": [
+      {
+        "endpoint": "GET /orders",
+        "role": "guest",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /orders",
+        "role": "customer",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /orders",
+        "role": "operator",
+        "expected_status": 200,
+        "actual_status": 200,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /orders",
+        "role": "admin",
+        "expected_status": 200,
+        "actual_status": 200,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /orders/{order_id}",
+        "role": "guest",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /orders/{order_id}",
+        "role": "customer",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /orders/{order_id}",
+        "role": "operator",
+        "expected_status": 200,
+        "actual_status": 200,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /orders/{order_id}",
+        "role": "admin",
+        "expected_status": 200,
+        "actual_status": 200,
+        "status": "pass"
+      },
+      {
+        "endpoint": "POST /orders",
+        "role": "guest",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "POST /orders",
+        "role": "customer",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "POST /orders",
+        "role": "operator",
+        "expected_status": 201,
+        "actual_status": 201,
+        "status": "pass"
+      },
+      {
+        "endpoint": "POST /orders",
+        "role": "admin",
+        "expected_status": 201,
+        "actual_status": 201,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /admin/export",
+        "role": "guest",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /admin/export",
+        "role": "customer",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /admin/export",
+        "role": "operator",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /admin/export",
+        "role": "admin",
+        "expected_status": 200,
+        "actual_status": 200,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /admin/policies",
+        "role": "guest",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /admin/policies",
+        "role": "customer",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /admin/policies",
+        "role": "operator",
+        "expected_status": 403,
+        "actual_status": 403,
+        "status": "pass"
+      },
+      {
+        "endpoint": "GET /admin/policies",
+        "role": "admin",
+        "expected_status": 200,
+        "actual_status": 200,
+        "status": "pass"
+      }
+    ],
+    "summary": {
+      "total": 20,
+      "passed": 20,
+      "failed": 0
+    }
+  },
   "strategies": [
     {
       "id": "A",
       "name": "Restore latest snapshot",
-      "duration_seconds": 0.0033,
+      "duration_seconds": 0.0035,
       "checks": [
         {
           "id": "service_health",
@@ -1013,9 +1162,9 @@
           "id": "rto_met",
           "critical": false,
           "status": "pass",
-          "detail": "Recovery duration 0.0033s <= RTO 60.0s",
+          "detail": "Recovery duration 0.0035s <= RTO 60.0s",
           "evidence": {
-            "duration_seconds": 0.0033,
+            "duration_seconds": 0.0035,
             "rto_seconds": 60.0
           }
         },
@@ -1043,7 +1192,7 @@
     {
       "id": "B",
       "name": "Patch + restore old snapshot",
-      "duration_seconds": 0.04,
+      "duration_seconds": 0.0205,
       "checks": [
         {
           "id": "service_health",
@@ -1137,9 +1286,9 @@
           "id": "rto_met",
           "critical": false,
           "status": "pass",
-          "detail": "Recovery duration 0.0400s <= RTO 60.0s",
+          "detail": "Recovery duration 0.0205s <= RTO 60.0s",
           "evidence": {
-            "duration_seconds": 0.04,
+            "duration_seconds": 0.0205,
             "rto_seconds": 60.0
           }
         },
@@ -1168,7 +1317,7 @@
     {
       "id": "C",
       "name": "Verified recovery",
-      "duration_seconds": 0.0465,
+      "duration_seconds": 0.3282,
       "checks": [
         {
           "id": "service_health",
@@ -1229,9 +1378,9 @@
           "id": "rto_met",
           "critical": false,
           "status": "pass",
-          "detail": "Recovery duration 0.0465s <= RTO 60.0s",
+          "detail": "Recovery duration 0.3282s <= RTO 60.0s",
           "evidence": {
-            "duration_seconds": 0.0465,
+            "duration_seconds": 0.3282,
             "rto_seconds": 60.0
           }
         },

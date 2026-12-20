@@ -69,3 +69,7 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 16. **Blind-spot import comparison**:
    - The analyzer parses Python files under `niko/shop`, ignores standard-library and `niko` imports, and normalizes import/distribution names before comparing with the PyPI lockfile.
    - The labeled `demo_seed.py` is scanned for `observed_not_declared` but excluded from runtime SPOF candidates. `spof` lists undeclared imports found in runtime shop files; the synthetic demo import therefore does not imply a runtime dependency.
+
+17. **Authorization matrix**:
+   - The role and expected-status matrix lives in `data/authz_expected.json`; each protected HTTP method/path is called in-process for guest, customer, operator, and admin roles.
+   - Tests execute against strategy C's isolated database after recovery checks. Their result is informational and does not feed into strategy decisions; a failure is reported rather than silently corrected.

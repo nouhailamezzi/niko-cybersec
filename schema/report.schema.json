@@ -58,6 +58,9 @@
     "blindspot": {
       "$ref": "#/$defs/blindspot"
     },
+    "authorization_tests": {
+      "$ref": "#/$defs/authorizationTests"
+    },
     "strategies": {
       "type": "array",
       "minItems": 1,
@@ -76,6 +79,45 @@
     }
   },
   "$defs": {
+    "authorizationTestItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpoint",
+        "role",
+        "expected_status",
+        "actual_status",
+        "status"
+      ],
+      "properties": {
+        "endpoint": {"type": "string", "minLength": 1},
+        "role": {"type": "string", "minLength": 1},
+        "expected_status": {"type": "integer", "minimum": 100, "maximum": 599},
+        "actual_status": {"type": "integer", "minimum": 100, "maximum": 599},
+        "status": {"type": "string", "enum": ["pass", "fail"]}
+      }
+    },
+    "authorizationTests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "summary"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/authorizationTestItem"}
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "passed", "failed"],
+          "properties": {
+            "total": {"type": "integer", "minimum": 0},
+            "passed": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0}
+          }
+        }
+      }
+    },
     "blindspot": {
       "type": "object",
       "additionalProperties": false,
