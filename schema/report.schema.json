@@ -61,6 +61,12 @@
     "authorization_tests": {
       "$ref": "#/$defs/authorizationTests"
     },
+    "constraints": {
+      "$ref": "#/$defs/constraints"
+    },
+    "rollback_plan": {
+      "$ref": "#/$defs/rollbackPlan"
+    },
     "strategies": {
       "type": "array",
       "minItems": 1,
@@ -79,6 +85,42 @@
     }
   },
   "$defs": {
+    "constraintItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "critical", "enabled"],
+      "properties": {
+        "id": {"$ref": "#/$defs/checkId"},
+        "critical": {"type": "boolean"},
+        "enabled": {"type": "boolean"}
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "items"],
+      "properties": {
+        "source": {"type": "string", "minLength": 1},
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/constraintItem"}
+        }
+      }
+    },
+    "rollbackPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["for", "steps"],
+      "properties": {
+        "for": {"type": "string", "minLength": 1},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
     "authorizationTestItem": {
       "type": "object",
       "additionalProperties": false,

@@ -73,3 +73,8 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 17. **Authorization matrix**:
    - The role and expected-status matrix lives in `data/authz_expected.json`; each protected HTTP method/path is called in-process for guest, customer, operator, and admin roles.
    - Tests execute against strategy C's isolated database after recovery checks. Their result is informational and does not feed into strategy decisions; a failure is reported rather than silently corrected.
+
+18. **Configurable checks and rollback plans**:
+   - `data/constraints.json` is the source of truth for check IDs, criticality, and enabled state. Its defaults preserve the original seven checks and their prior criticality; each configured definition must match one implemented check.
+   - Disabled checks are omitted from strategy and restore-point check results and are not required by the decision engine. Constraint definitions are also reported as optional metadata.
+   - A rollback plan is included only when a strategy is recommended. Its steps are generic demo guidance and do not execute an additional rollback.

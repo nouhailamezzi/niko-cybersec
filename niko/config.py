@@ -13,33 +13,13 @@ DEFAULT_REPORTS_DIR = REPO_ROOT / "reports"
 
 ADVISORIES_PATH = DATA_DIR / "advisories.json"
 POLICY_BASELINE_PATH = DATA_DIR / "policy_baseline.json"
+CONSTRAINTS_PATH = DATA_DIR / "constraints.json"
 REPORT_SCHEMA_PATH = SCHEMA_DIR / "report.schema.json"
 
 DEFAULT_RTO_SECONDS = 60.0
 DEFAULT_RPO_SECONDS = 300.0
 
 DEMO_HMAC_KEY = "niko-local-demo-hmac-key-do-not-use-in-prod"
-
-REQUIRED_CHECK_IDS: tuple[str, ...] = (
-    "service_health",
-    "patch_present",
-    "transactions_intact",
-    "policies_conformant",
-    "manifest_available",
-    "rto_met",
-    "rpo_met",
-)
-
-CRITICAL_CHECK_IDS: frozenset[str] = frozenset(
-    {
-        "service_health",
-        "patch_present",
-        "transactions_intact",
-        "policies_conformant",
-        "manifest_available",
-    }
-)
-
 
 def get_hmac_key(explicit_key: str | None = None) -> str:
     """Return HMAC key from explicit argument, NIKO_HMAC_KEY env var, or local demo fallback."""

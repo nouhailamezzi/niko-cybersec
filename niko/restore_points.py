@@ -14,6 +14,7 @@ from niko.config import (
     POLICY_BASELINE_PATH,
     ensure_within_dir,
 )
+from niko.constraints import load_constraints
 from niko.shop.db import fetch_policies, replace_policies
 from niko.shop.seed import SandboxLayout
 from niko.strategies import StrategyExecution, patch_vulnerable_packages
@@ -65,6 +66,7 @@ def build_restore_points(
     retention_minutes: int = DEFAULT_RESTORE_POINT_RETENTION_MINUTES,
     advisories_path: Path = ADVISORIES_PATH,
     policy_baseline_path: Path = POLICY_BASELINE_PATH,
+    constraints: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Create four demo snapshots, verify each with the existing checks, and select the newest clean one."""
     if retention_minutes < 0:
@@ -101,6 +103,7 @@ def build_restore_points(
             rpo_seconds=DEFAULT_RPO_SECONDS,
             advisories_path=advisories_path,
             policy_baseline_path=policy_baseline_path,
+            constraints=constraints if constraints is not None else load_constraints(),
         )
         critical_checks = [check for check in checks if check["critical"]]
         clean = all(check["status"] == "pass" for check in checks)

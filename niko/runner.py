@@ -13,6 +13,7 @@ from niko.blindspot import build_blindspot
 from niko.authorization import build_authorization_tests
 from niko.config import (
     ADVISORIES_PATH,
+    CONSTRAINTS_PATH,
     DEFAULT_REPORTS_DIR,
     DEFAULT_RPO_SECONDS,
     DEFAULT_RTO_SECONDS,
@@ -22,6 +23,7 @@ from niko.config import (
     get_hmac_key,
 )
 from niko.continuity import derive_continuity
+from niko.constraints import build_rollback_plan, constraints_report, load_constraints
 from niko.decision import choose_recommended_strategy, evaluate_strategy_decision
 from niko.incident import simulate_ransomware_incident
 from niko.impact import build_impact
@@ -98,6 +100,7 @@ def run_scenario(
 
     spec = SCENARIOS[scenario_name]
     key = get_hmac_key(hmac_key)
+    constraint_definitions = load_constraints(CONSTRAINTS_PATH)
 
     layout = seed_sandbox(
         sandbox_dir=sandbox_dir,
@@ -129,8 +132,12 @@ def run_scenario(
             rpo_seconds=rpo_seconds,
             advisories_path=advisories_path,
             policy_baseline_path=policy_baseline_path,
+            constraints=constraint_definitions,
         )
-        decision, reasons = evaluate_strategy_decision(checks)
+        decision, reasons = evaluate_strategy_decision(
+            checks,
+            constraint_definitions=constraint_definitions,
+        )
         if strategy_id == "C":
             impact_checks = checks
         strategy_reports.append(
@@ -150,6 +157,7 @@ def run_scenario(
     if impact_checks is None:
         raise RuntimeError("Strategy C did not execute for impact analysis")
 
+    recommended = choose_recommended_strategy(strategy_reports)
     report: dict[str, Any] = {
         "scenario": spec.name,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -161,6 +169,7 @@ def run_scenario(
             hmac_key=key,
             advisories_path=advisories_path,
             policy_baseline_path=policy_baseline_path,
+            constraints=constraint_definitions,
         ),
         "version_options": build_version_options(
             version_advisor_execution,
@@ -175,10 +184,14 @@ def run_scenario(
         "continuity": derive_continuity(strategy_reports),
         "blindspot": build_blindspot(layout.snapshot_latest_lockfile),
         "authorization_tests": build_authorization_tests(version_advisor_execution),
+        "constraints": constraints_report(constraint_definitions, CONSTRAINTS_PATH),
         "strategies": strategy_reports,
-        "recommended": choose_recommended_strategy(strategy_reports),
+        "recommended": recommended,
         "human_approval_required": True,
     }
+    rollback_plan = build_rollback_plan(recommended)
+    if rollback_plan is not None:
+        report["rollback_plan"] = rollback_plan
 
     validate_report(report, schema_path=schema_path)
 

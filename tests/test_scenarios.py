@@ -37,6 +37,18 @@ def test_default_scenario_e2e(tmp_path: Path) -> None:
     assert report["recommended"] == "C"
     assert report["human_approval_required"] is True
     assert report["timing_mode"] == "real"
+    assert report["constraints"]["source"] == "data/constraints.json"
+    assert report["constraints"]["items"] == [
+        {"id": "service_health", "critical": True, "enabled": True},
+        {"id": "patch_present", "critical": True, "enabled": True},
+        {"id": "transactions_intact", "critical": True, "enabled": True},
+        {"id": "policies_conformant", "critical": True, "enabled": True},
+        {"id": "manifest_available", "critical": True, "enabled": True},
+        {"id": "rto_met", "critical": False, "enabled": True},
+        {"id": "rpo_met", "critical": False, "enabled": True},
+    ]
+    assert report["rollback_plan"]["for"] == "C"
+    assert report["rollback_plan"]["steps"]
 
     by_id = _strategy_map(report)
     assert by_id["A"]["decision"] == "NO-GO"
@@ -78,6 +90,8 @@ def test_slow_scenario_reports_delays_and_keeps_timing_mode_optional(
 
     legacy_report = copy.deepcopy(report)
     del legacy_report["timing_mode"]
+    del legacy_report["constraints"]
+    del legacy_report["rollback_plan"]
     validate_report(legacy_report)
 
 
@@ -106,6 +120,7 @@ def test_fault_injection_scenarios_e2e(
     validate_report(report)
     assert report["scenario"] == scenario_name
     assert report["recommended"] is None
+    assert "rollback_plan" not in report
     assert report["human_approval_required"] is True
 
     by_id = _strategy_map(report)
