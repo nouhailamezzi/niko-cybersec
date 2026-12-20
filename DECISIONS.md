@@ -33,3 +33,7 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 8. **Health-only comparison scoring**:
    - The baseline is `GO` only when `service_health` passes; all other statuses map to `NO-GO`.
    - Ground truth is explicitly labeled for every scenario/strategy from the simulator's injected faults. In `c_manifest_missing`, C's recovery state is safe but cannot be verified; NIKO's `UNCERTAIN` is not counted as a wrong decision. `blocked_by_niko` counts every baseline `GO` that NIKO does not mark `GO`, including `UNCERTAIN`; `niko_wrong` counts explicit false approvals and false blocks only, while `false_blocks` is the safe-strategy subset.
+
+9. **Restore-point demo data**:
+   - Four restore-point copies have seeded demo ages of 5, 15, 30, and 45 minutes; these are illustrative ages, not measured backup timestamps. The default retention window is 60 minutes.
+   - A point is `clean` only when every existing check passes. The selected point is the most recent clean one inside retention; no eligible point produces `selected_id: null` and an explicit warning. This additional analysis does not affect a scenario decision.

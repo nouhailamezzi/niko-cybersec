@@ -21,6 +21,7 @@ from niko.config import (
 )
 from niko.decision import choose_recommended_strategy, evaluate_strategy_decision
 from niko.incident import simulate_ransomware_incident
+from niko.restore_points import build_restore_points
 from niko.schema_validation import validate_report
 from niko.shop.seed import seed_sandbox
 from niko.strategies import STRATEGY_EXECUTORS, StrategyFaults
@@ -138,6 +139,12 @@ def run_scenario(
         "rto_seconds": float(rto_seconds),
         "rpo_seconds": float(rpo_seconds),
         "timing_mode": "simulated_delay" if slow else "real",
+        "restore_points": build_restore_points(
+            layout,
+            hmac_key=key,
+            advisories_path=advisories_path,
+            policy_baseline_path=policy_baseline_path,
+        ),
         "strategies": strategy_reports,
         "recommended": choose_recommended_strategy(strategy_reports),
         "human_approval_required": True,
