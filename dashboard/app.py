@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from niko.report_export import export_report_markdown
+from niko.runbook import generate_runbook
 FIXTURES = ROOT / "fixtures"
 REPORTS = ROOT / "reports"
 COLORS = {"GO":"#16834a", "NO-GO":"#bd3038", "RESTRICTED":"#c87816", "UNCERTAIN":"#687386"}
@@ -389,6 +390,12 @@ st.download_button(
     "Download decision report",
     data=report_download,
     file_name=f"{report.get('scenario', 'scenario')}-decision-report.md",
+    mime="text/markdown",
+)
+st.download_button(
+    "Download recovery runbook",
+    data=generate_runbook(report),
+    file_name=f"{report.get('scenario', 'scenario')}-recovery-runbook.md",
     mime="text/markdown",
 )
 recommended = report.get("recommended")
