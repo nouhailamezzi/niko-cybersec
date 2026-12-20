@@ -17,31 +17,26 @@ flowchart LR
   G --> H[Human approval]
 ```
 
-## Run locally
+## Run locally on Windows
 
-Python 3.11 or newer is required. Backend setup (when `niko/` is available):
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python -m niko.cli list-scenarios
-python -m niko.cli run --scenario default --out reports/latest.json
-```
-
-Dashboard setup:
+Python 3.11 or newer is required. From the repository root in PowerShell, run the setup, tests, and slow default demo:
 
 ```powershell
-pip install -r dashboard/requirements.txt
-streamlit run dashboard/app.py
+powershell -ExecutionPolicy Bypass -File .\run_demo.ps1
 ```
 
-Without backend output, the dashboard uses the clearly labeled `fixtures/default.json` sample. Gemini explanations are optional; set `GEMINI_API_KEY` and optionally `GEMINI_MODEL`. Template explanations work offline.
+The script creates `.venv` if needed, installs both dependency lists, runs the full test suite, and runs the default scenario with demo delays. To start the dashboard after setup, use:
 
-## Scenarios
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
+```
 
-The backend contract defines `default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, and `c_manifest_missing`. Fixtures also include a restricted RTO example. Default expectations are A NO-GO, B NO-GO, and C GO.
+The dashboard's **Run scenario** button invokes the local backend CLI. Its optional **Slow demo mode** adds roughly 3, 12, and 25 seconds to strategies A, B, and C respectively. Without it, each strategy duration is measured without added sleeps. Gemini explanations are optional; they use `GEMINI_API_KEY` and optionally `GEMINI_MODEL`. The deterministic template works offline.
 
-## Limitations
+## What is real and what is simulated
 
-This is an MVP with a simulated incident and one mini shop ecosystem. Fixture values are sample data, not measured results. GO means only that configured checks passed; it is not a recovery guarantee or a substitute for human review.
+The incident is simulated: the incident runner corrupts only the live database file inside the local `sandbox/`; it does not run malware or touch an external system. Recovery steps run locally for real against sandbox files: SQLite snapshots are restored, the JSONL transaction journal is replayed, the lockfile is patched using the project's synthetic advisory data, and access policies are restored and checked. Confirmed orders are checked against the trusted HMAC manifest, and health and other checks are actually executed. Strategy durations are measured; slow-mode waits are explicitly labeled as simulated delays in the report.
+
+## Scenarios and limits
+
+The backend scenarios are `default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, and `c_manifest_missing`. The default outcomes are A NO-GO, B NO-GO, and C GO; a missing trusted manifest makes C UNCERTAIN. This MVP covers one simulated incident and one mini-shop ecosystem. GO means only that configured checks passed; a human must decide whether to proceed.
