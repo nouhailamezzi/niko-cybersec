@@ -218,6 +218,30 @@ def render_sbom(sbom):
         hide_index=True,
     )
 
+def render_continuity(continuity):
+    strategies = continuity.get("strategies")
+    if not isinstance(strategies, list):
+        return
+    rows = [
+        {
+            "Strategy": strategy.get("strategy"),
+            "Business service": service.get("service"),
+            "Reopen status": service.get("status"),
+            "Failed checks": ", ".join(service.get("failed_checks", [])) or "None",
+            "Reason": service.get("reason"),
+        }
+        for strategy in strategies
+        for service in strategy.get("services", [])
+    ]
+    if not rows:
+        return
+    st.subheader("Continuity · derived")
+    st.caption(
+        f"Derived from {continuity.get('source', 'configured check requirements')}; "
+        "informational only and does not change decisions."
+    )
+    st.dataframe(rows, use_container_width=True, hide_index=True)
+
 def render_impact(impact):
     nodes = impact.get("nodes")
     edges = impact.get("edges")
@@ -350,6 +374,8 @@ if isinstance(report.get("version_options"), dict):
     render_version_options(report["version_options"])
 if isinstance(report.get("sbom"), dict):
     render_sbom(report["sbom"])
+if isinstance(report.get("continuity"), dict):
+    render_continuity(report["continuity"])
 metric_cols = st.columns(3)
 for col, strategy in zip(metric_cols, strategies):
     m = strategy.get("metrics",{})

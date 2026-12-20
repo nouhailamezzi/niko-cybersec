@@ -60,3 +60,8 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
    - The report digest is SHA-256 over the exact bytes of the report file shown in the dashboard. Approval requires a non-empty justification; the existing `note` key is retained as a compatibility copy.
    - The existing single-record `approvals.json` format is preserved. Approvals use `approved_at`; rejections can be saved without a note and use `rejected_at`.
    - Markdown export reflects the report's current strategy checks and optional analysis sections; it does not replace the JSON report.
+
+15. **Continuity status rules**:
+   - A service is `fully` reopenable when its configured checks pass, `degraded` when only non-blocking checks fail, and `not_at_all` when a blocking check fails or any required check is an error.
+   - Catalog and checkout use the `/orders` policy; admin export uses `/admin/export`. Endpoint-specific policy differences prevent an unrelated admin-export policy fault from degrading catalog or checkout.
+   - The classification is derived and informational; it does not change the strategy decision.

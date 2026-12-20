@@ -101,6 +101,23 @@ Every section below is optional so reports written before these features remain 
     ],
     "spof": []
   },
+  "continuity": {
+    "source": "dashboard/services.json",
+    "strategies": [
+      {
+        "strategy": "C",
+        "services": [
+          {
+            "service": "catalog",
+            "status": "fully",
+            "required_checks": ["service_health", "patch_present"],
+            "failed_checks": [],
+            "reason": "All required checks passed."
+          }
+        ]
+      }
+    ]
+  },
   "blindspot": {
     "observed_not_declared": [],
     "declared_not_observed": [],

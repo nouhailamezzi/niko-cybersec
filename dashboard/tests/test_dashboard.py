@@ -215,6 +215,7 @@ def test_new_report_views_render_from_fixtures(monkeypatch):
         "Restore points",
         "Version options",
         "Software bill of materials",
+        "Continuity · derived",
         "Recovery dependency path",
     }
     assert expected_sections.issubset({item.value for item in test_app.subheader})

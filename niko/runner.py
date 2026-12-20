@@ -19,6 +19,7 @@ from niko.config import (
     REPORT_SCHEMA_PATH,
     get_hmac_key,
 )
+from niko.continuity import derive_continuity
 from niko.decision import choose_recommended_strategy, evaluate_strategy_decision
 from niko.incident import simulate_ransomware_incident
 from niko.impact import build_impact
@@ -169,6 +170,7 @@ def run_scenario(
             advisories_path=advisories_path,
         ),
         "impact": build_impact(impact_checks),
+        "continuity": derive_continuity(strategy_reports),
         "strategies": strategy_reports,
         "recommended": choose_recommended_strategy(strategy_reports),
         "human_approval_required": True,

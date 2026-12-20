@@ -1,6 +1,6 @@
 {
   "scenario": "default",
-  "generated_at": "2026-12-20T17:26:34Z",
+  "generated_at": "2026-12-20T17:44:10Z",
   "rto_seconds": 60.0,
   "rpo_seconds": 300.0,
   "timing_mode": "real",
@@ -768,11 +768,161 @@
       "shop_service"
     ]
   },
+  "continuity": {
+    "source": "dashboard/services.json",
+    "strategies": [
+      {
+        "strategy": "A",
+        "services": [
+          {
+            "service": "catalog",
+            "status": "not_at_all",
+            "required_checks": [
+              "service_health",
+              "patch_present",
+              "transactions_intact",
+              "manifest_available",
+              "policies_conformant"
+            ],
+            "failed_checks": [
+              "patch_present"
+            ],
+            "reason": "Blocking checks failed: patch_present"
+          },
+          {
+            "service": "checkout",
+            "status": "not_at_all",
+            "required_checks": [
+              "service_health",
+              "patch_present",
+              "transactions_intact",
+              "manifest_available",
+              "policies_conformant"
+            ],
+            "failed_checks": [
+              "patch_present"
+            ],
+            "reason": "Blocking checks failed: patch_present"
+          },
+          {
+            "service": "admin_export",
+            "status": "not_at_all",
+            "required_checks": [
+              "service_health",
+              "patch_present",
+              "transactions_intact",
+              "manifest_available",
+              "policies_conformant"
+            ],
+            "failed_checks": [
+              "patch_present"
+            ],
+            "reason": "Blocking checks failed: patch_present"
+          }
+        ]
+      },
+      {
+        "strategy": "B",
+        "services": [
+          {
+            "service": "catalog",
+            "status": "degraded",
+            "required_checks": [
+              "service_health",
+              "patch_present",
+              "transactions_intact",
+              "manifest_available",
+              "policies_conformant"
+            ],
+            "failed_checks": [
+              "transactions_intact"
+            ],
+            "reason": "Non-blocking checks failed: transactions_intact"
+          },
+          {
+            "service": "checkout",
+            "status": "not_at_all",
+            "required_checks": [
+              "service_health",
+              "patch_present",
+              "transactions_intact",
+              "manifest_available",
+              "policies_conformant"
+            ],
+            "failed_checks": [
+              "transactions_intact"
+            ],
+            "reason": "Blocking checks failed: transactions_intact"
+          },
+          {
+            "service": "admin_export",
+            "status": "not_at_all",
+            "required_checks": [
+              "service_health",
+              "patch_present",
+              "transactions_intact",
+              "manifest_available",
+              "policies_conformant"
+            ],
+            "failed_checks": [
+              "transactions_intact",
+              "policies_conformant"
+            ],
+            "reason": "Blocking checks failed: policies_conformant"
+          }
+        ]
+      },
+      {
+        "strategy": "C",
+        "services": [
+          {
+            "service": "catalog",
+            "status": "fully",
+            "required_checks": [
+              "service_health",
+              "patch_present",
+              "transactions_intact",
+              "manifest_available",
+              "policies_conformant"
+            ],
+            "failed_checks": [],
+            "reason": "All required checks passed."
+          },
+          {
+            "service": "checkout",
+            "status": "fully",
+            "required_checks": [
+              "service_health",
+              "patch_present",
+              "transactions_intact",
+              "manifest_available",
+              "policies_conformant"
+            ],
+            "failed_checks": [],
+            "reason": "All required checks passed."
+          },
+          {
+            "service": "admin_export",
+            "status": "fully",
+            "required_checks": [
+              "service_health",
+              "patch_present",
+              "transactions_intact",
+              "manifest_available",
+              "policies_conformant"
+            ],
+            "failed_checks": [],
+            "reason": "All required checks passed."
+          }
+        ]
+      }
+    ]
+  },
   "strategies": [
     {
       "id": "A",
       "name": "Restore latest snapshot",
-      "duration_seconds": 0.0044,
+      "duration_seconds": 0.0035,
       "checks": [
         {
           "id": "service_health",
@@ -847,9 +997,9 @@
           "id": "rto_met",
           "critical": false,
           "status": "pass",
-          "detail": "Recovery duration 0.0044s <= RTO 60.0s",
+          "detail": "Recovery duration 0.0035s <= RTO 60.0s",
           "evidence": {
-            "duration_seconds": 0.0044,
+            "duration_seconds": 0.0035,
             "rto_seconds": 60.0
           }
         },
@@ -877,7 +1027,7 @@
     {
       "id": "B",
       "name": "Patch + restore old snapshot",
-      "duration_seconds": 0.0196,
+      "duration_seconds": 0.039,
       "checks": [
         {
           "id": "service_health",
@@ -971,9 +1121,9 @@
           "id": "rto_met",
           "critical": false,
           "status": "pass",
-          "detail": "Recovery duration 0.0196s <= RTO 60.0s",
+          "detail": "Recovery duration 0.0390s <= RTO 60.0s",
           "evidence": {
-            "duration_seconds": 0.0196,
+            "duration_seconds": 0.039,
             "rto_seconds": 60.0
           }
         },
@@ -1002,7 +1152,7 @@
     {
       "id": "C",
       "name": "Verified recovery",
-      "duration_seconds": 0.0321,
+      "duration_seconds": 0.0456,
       "checks": [
         {
           "id": "service_health",
@@ -1063,9 +1213,9 @@
           "id": "rto_met",
           "critical": false,
           "status": "pass",
-          "detail": "Recovery duration 0.0321s <= RTO 60.0s",
+          "detail": "Recovery duration 0.0456s <= RTO 60.0s",
           "evidence": {
-            "duration_seconds": 0.0321,
+            "duration_seconds": 0.0456,
             "rto_seconds": 60.0
           }
         },

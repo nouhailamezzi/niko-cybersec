@@ -52,6 +52,9 @@
     "impact": {
       "$ref": "#/$defs/impact"
     },
+    "continuity": {
+      "$ref": "#/$defs/continuity"
+    },
     "strategies": {
       "type": "array",
       "minItems": 1,
@@ -70,6 +73,42 @@
     }
   },
   "$defs": {
+    "continuityService": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "status", "required_checks", "failed_checks", "reason"],
+      "properties": {
+        "service": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "enum": ["fully", "degraded", "not_at_all"]},
+        "required_checks": {"type": "array", "items": {"type": "string"}},
+        "failed_checks": {"type": "array", "items": {"type": "string"}},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
+    "continuityStrategy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strategy", "services"],
+      "properties": {
+        "strategy": {"type": "string", "minLength": 1},
+        "services": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/continuityService"}
+        }
+      }
+    },
+    "continuity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "strategies"],
+      "properties": {
+        "source": {"type": "string", "minLength": 1},
+        "strategies": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/continuityStrategy"}
+        }
+      }
+    },
     "impactNode": {
       "type": "object",
       "additionalProperties": false,
