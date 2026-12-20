@@ -55,6 +55,15 @@ def test_critical_fail_is_no_go() -> None:
     assert reasons == ["patch_present failed"]
 
 
+def test_critical_failure_or_error_never_returns_go() -> None:
+    for status in ("fail", "error"):
+        for check_id in CRITICAL_CHECK_IDS:
+            checks = _all_passing_checks()
+            next(chk for chk in checks if chk["id"] == check_id)["status"] = status
+            decision, _ = evaluate_strategy_decision(checks)
+            assert decision != "GO", (check_id, status)
+
+
 def test_missing_required_check_is_uncertain() -> None:
     checks = [c for c in _all_passing_checks() if c["id"] != "manifest_available"]
     decision, reasons = evaluate_strategy_decision(checks)
