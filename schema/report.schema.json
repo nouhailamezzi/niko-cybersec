@@ -43,6 +43,9 @@
     "restore_points": {
       "$ref": "#/$defs/restorePoints"
     },
+    "version_options": {
+      "$ref": "#/$defs/versionOptions"
+    },
     "strategies": {
       "type": "array",
       "minItems": 1,
@@ -61,6 +64,34 @@
     }
   },
   "$defs": {
+    "versionOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "version", "service_health", "patch_present", "detail"],
+      "properties": {
+        "kind": {"type": "string", "enum": ["roll_forward", "downgrade"]},
+        "version": {"type": "string", "minLength": 1},
+        "service_health": {"$ref": "#/$defs/checkStatus"},
+        "patch_present": {"$ref": "#/$defs/checkStatus"},
+        "detail": {"type": "string"}
+      }
+    },
+    "versionOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["package", "current", "options", "recommended", "reason"],
+      "properties": {
+        "package": {"type": "string", "minLength": 1},
+        "current": {"type": "string", "minLength": 1},
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"$ref": "#/$defs/versionOption"}
+        },
+        "recommended": {"type": ["string", "null"], "enum": ["roll_forward", "downgrade", null]},
+        "reason": {"type": "string"}
+      }
+    },
     "restorePointCheck": {
       "type": "object",
       "additionalProperties": false,

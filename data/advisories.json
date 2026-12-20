@@ -4,6 +4,7 @@
     "package": "vulnerable-lib",
     "vulnerable_versions": ["1.0.0", "1.0.1", "1.1.0"],
     "fixed_version": "1.2.1",
+    "safe_older_version": "0.9.9",
     "severity": "critical",
     "summary": "Simulated remote code execution flaw in vulnerable-lib prior to 1.2.1 (synthetic hackathon advisory)."
   }

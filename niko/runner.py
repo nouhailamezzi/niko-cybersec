@@ -25,6 +25,7 @@ from niko.restore_points import build_restore_points
 from niko.schema_validation import validate_report
 from niko.shop.seed import seed_sandbox
 from niko.strategies import STRATEGY_EXECUTORS, StrategyFaults
+from niko.version_options import build_version_options
 
 
 @dataclass(frozen=True)
@@ -102,6 +103,7 @@ def run_scenario(
     simulate_ransomware_incident(layout)
 
     strategy_reports: list[dict[str, Any]] = []
+    version_advisor_execution = None
     for strategy_id in ("A", "B", "C"):
         executor = STRATEGY_EXECUTORS[strategy_id]
         faults = spec.strategy_faults.get(strategy_id)
@@ -112,6 +114,8 @@ def run_scenario(
             policy_baseline_path=policy_baseline_path,
             faults=faults,
         )
+        if strategy_id == "C":
+            version_advisor_execution = execution
         checks, metrics = run_all_checks(
             execution,
             hmac_key=key,
@@ -133,6 +137,9 @@ def run_scenario(
             }
         )
 
+    if version_advisor_execution is None:
+        raise RuntimeError("Strategy C did not execute for version analysis")
+
     report: dict[str, Any] = {
         "scenario": spec.name,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -144,6 +151,11 @@ def run_scenario(
             hmac_key=key,
             advisories_path=advisories_path,
             policy_baseline_path=policy_baseline_path,
+        ),
+        "version_options": build_version_options(
+            version_advisor_execution,
+            sandbox_root=layout.root,
+            advisories_path=advisories_path,
         ),
         "strategies": strategy_reports,
         "recommended": choose_recommended_strategy(strategy_reports),

@@ -37,3 +37,7 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 9. **Restore-point demo data**:
    - Four restore-point copies have seeded demo ages of 5, 15, 30, and 45 minutes; these are illustrative ages, not measured backup timestamps. The default retention window is 60 minutes.
    - A point is `clean` only when every existing check passes. The selected point is the most recent clean one inside retention; no eligible point produces `selected_id: null` and an explicit warning. This additional analysis does not affect a scenario decision.
+
+10. **Package version options**:
+   - The synthetic advisory's safe older pin (`0.9.9`) is not listed as vulnerable. The advisor prefers the fixed version when both versions pass health and patch checks; it recommends the safe older version only when roll-forward fails one of those checks and downgrade passes both.
+   - Version options run in separate copies. The simulated incompatible-patch marker is applied only to the roll-forward copy, so the downgrade test isolates the effect of the package version.
