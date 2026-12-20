@@ -33,6 +33,26 @@ def save_approval(report, decision, note=""):
     value = {"scenario":report.get("scenario"),"strategy":report.get("recommended"),"decision":decision.lower(),"note":note}
     (REPORTS/"approvals.json").write_text(json.dumps(value,indent=2),encoding="utf-8")
     return value
+
+def duration_timing_label(report):
+    return "simulated delay for demo" if report.get("timing_mode") == "simulated_delay" else None
+
+def build_duration_chart(report, strategies):
+    chart = go.Figure()
+    chart.add_bar(x=[s.get("id") for s in strategies], y=[s.get("duration_seconds",0) for s in strategies], marker_color=[COLORS.get(s.get("decision"),COLORS["UNCERTAIN"]) for s in strategies], text=[s.get("decision") for s in strategies], textposition="outside", cliponaxis=False)
+    rto_seconds = report.get("rto_seconds", 0)
+    chart.add_hline(y=rto_seconds, line_dash="dash", line_color="#333", annotation_text=f"RTO {rto_seconds}s")
+    duration_max = max((s.get("duration_seconds", 0) for s in strategies), default=0)
+    chart.update_layout(
+        title="Recovery duration by strategy",
+        xaxis_title="Strategy",
+        yaxis_title="Seconds",
+        height=400,
+        margin=dict(t=65,b=25),
+    )
+    chart.update_yaxes(range=[0, max(1, duration_max, rto_seconds) * 1.12])
+    return chart
+
 st.set_page_config(page_title="NIKO | Recovery readiness", page_icon="🛡️", layout="wide")
 st.title("NIKO Recovery Readiness")
 st.caption("Check security, transaction integrity, and access policy before restoring service.")
@@ -41,9 +61,13 @@ st.caption(f"Report source: `{source}`" + (f" · latest report unavailable ({loa
 with st.sidebar:
     st.header("Scenario")
     selected = st.selectbox("Choose a scenario", scenario_names())
+    slow_demo = st.checkbox("Slow demo mode")
     if st.button("Run scenario", type="primary", use_container_width=True):
         try:
-            result = subprocess.run([sys.executable,"-m","niko.cli","run","--scenario",selected,"--out","reports/latest.json"], cwd=ROOT, capture_output=True, text=True, timeout=120)
+            command = [sys.executable,"-m","niko.cli","run","--scenario",selected,"--out","reports/latest.json"]
+            if slow_demo:
+                command.append("--slow")
+            result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=120)
             if result.returncode: st.error("Backend run failed: " + (result.stderr.strip() or result.stdout.strip() or f"exit {result.returncode}"))
             else: st.success("Scenario completed"); st.rerun()
         except Exception as exc: st.error(f"Could not run backend CLI: {exc}")
@@ -61,10 +85,10 @@ for col, strategy in zip(cols, strategies):
         explanation, origin = explain(strategy)
         col.caption(f"Explanation · {origin}")
         col.write(explanation)
-chart = go.Figure()
-chart.add_bar(x=[s.get("id") for s in strategies], y=[s.get("duration_seconds",0) for s in strategies], marker_color=[COLORS.get(s.get("decision"),COLORS["UNCERTAIN"]) for s in strategies], text=[s.get("decision") for s in strategies], textposition="outside")
-chart.add_hline(y=report.get("rto_seconds",0), line_dash="dash", line_color="#333", annotation_text=f"RTO {report.get('rto_seconds',0)}s")
-chart.update_layout(title="Recovery duration by strategy", xaxis_title="Strategy", yaxis_title="Seconds", height=350, margin=dict(t=55,b=20))
+chart = build_duration_chart(report, strategies)
+timing_label = duration_timing_label(report)
+if timing_label:
+    st.caption(timing_label)
 st.plotly_chart(chart, use_container_width=True)
 metric_cols = st.columns(3)
 for col, strategy in zip(metric_cols, strategies):
