@@ -1,0 +1,108 @@
+"""Tests for recovery runbook generation from NIKO reports."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from niko.runbook import generate_runbook
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _report_from_cli(tmp_path: Path, scenario: str) -> dict:
+    report_path = tmp_path / scenario / "report.json"
+    sandbox_path = tmp_path / scenario / "sandbox"
+    environment = os.environ.copy()
+    environment.pop("NIKO_HMAC_KEY", None)
+    environment.pop("GEMINI_API_KEY", None)
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "niko.cli",
+            "run",
+            "--scenario",
+            scenario,
+            "--out",
+            str(report_path),
+            "--sandbox-dir",
+            str(sandbox_path),
+        ],
+        cwd=ROOT,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(report_path.read_text(encoding="utf-8"))
+
+
+def test_default_cli_report_generates_recommended_recovery_steps(tmp_path: Path) -> None:
+    report = _report_from_cli(tmp_path, "default")
+
+    markdown = generate_runbook(report)
+
+    assert report["recommended"] == "C"
+    assert "**Recommended strategy:** C — Verified recovery" in markdown
+    assert "Restore the snapshot designated by this strategy" in markdown
+    assert "Replay the transaction journal" in markdown
+    assert "Apply the reported vulnerable-lib version" in markdown
+    assert "Restore the baseline access policies" in markdown
+    assert "Obtain explicit human approval" in markdown
+    assert markdown.index("Restore the snapshot") < markdown.index("Replay the transaction journal")
+    assert markdown.index("Replay the transaction journal") < markdown.index("Apply the reported")
+    assert markdown.index("Apply the reported") < markdown.index("Restore the baseline access policies")
+
+
+def test_missing_manifest_cli_report_does_not_approve_recovery(tmp_path: Path) -> None:
+    report = _report_from_cli(tmp_path, "c_manifest_missing")
+
+    markdown = generate_runbook(report)
+
+    strategy_c = next(strategy for strategy in report["strategies"] if strategy["id"] == "C")
+    assert report["recommended"] is None
+    assert strategy_c["decision"] == "UNCERTAIN"
+    assert "**No recovery is approved by this report.**" in markdown
+    assert "manifest_available error" in markdown
+    assert "Trusted manifest not found" in markdown
+    assert "### Ordered recovery steps" not in markdown
+
+
+def test_legacy_fixture_without_optional_sections_renders_cleanly() -> None:
+    fixture_path = ROOT / "fixtures" / "restricted_rto.json"
+    report = json.loads(fixture_path.read_text(encoding="utf-8"))
+
+    markdown = generate_runbook(report)
+
+    assert "## Strategy decisions" in markdown
+    assert "## Not verified / limits" in markdown
+    assert "## Rollback plan" not in markdown
+    assert "## Business continuity" not in markdown
+    assert "## Restore points" not in markdown
+    assert "## Version options" not in markdown
+    assert "## SBOM findings" not in markdown
+
+
+def test_markdown_table_cells_escape_pipes_and_line_breaks() -> None:
+    markdown = generate_runbook(
+        {
+            "scenario": "demo | shop\ncontinued",
+            "strategies": [
+                {
+                    "id": "A",
+                    "name": "Restore",
+                    "decision": "NO-GO",
+                    "reasons": ["first | reason\nsecond line"],
+                }
+            ],
+            "recommended": None,
+            "human_approval_required": True,
+        }
+    )
+
+    assert "demo \\| shop continued" in markdown
+    assert "first \\| reason second line" in markdown
