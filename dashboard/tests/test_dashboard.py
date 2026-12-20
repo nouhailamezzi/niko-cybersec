@@ -2,6 +2,10 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+
+import google
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "dashboard"))
@@ -21,15 +25,75 @@ def test_missing_and_malformed_fall_back(tmp_path):
     broken.write_text("{bad", encoding="utf-8")
     assert load_report(broken)[0]["scenario"] == "default"
 
-def test_template_and_disk_cache(monkeypatch, tmp_path):
+def test_template_fallback_without_key(monkeypatch, tmp_path):
     import explainer
     monkeypatch.setattr(explainer, "CACHE", tmp_path)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     strategy = json.loads((ROOT / "fixtures" / "default.json").read_text())["strategies"][0]
     text, source = explain(strategy)
     assert source == "template" and "NO-GO" in text
-    text2, source2 = explain(strategy)
-    assert (text2, source2) == (text, source)
+
+
+def _mock_genai(monkeypatch, generate_content):
+    class FakeClient:
+        def __init__(self, api_key):
+            self.models = SimpleNamespace(generate_content=generate_content)
+
+    monkeypatch.setattr(google, "genai", SimpleNamespace(Client=FakeClient), raising=False)
+
+
+def test_gemini_success_uses_default_model_and_disk_cache(monkeypatch, tmp_path):
+    import explainer
+
+    calls = []
+
+    def generate_content(*, model, contents):
+        calls.append((model, contents))
+        return SimpleNamespace(text="The decision is NO-GO because patch_present failed.")
+
+    monkeypatch.setattr(explainer, "CACHE", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-placeholder")
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    _mock_genai(monkeypatch, generate_content)
+
+    strategy = json.loads((ROOT / "fixtures" / "default.json").read_text())["strategies"][0]
+    text, source = explain(strategy)
+
+    assert source == "gemini"
+    assert "NO-GO" in text
+    assert calls[0][0] == "gemini-3.5-flash-lite"
+    assert "Never invent or infer facts" in calls[0][1]
+    cache_files = list(tmp_path.glob("*.json"))
+    assert len(cache_files) == 1
+    assert "test-placeholder" not in cache_files[0].read_text(encoding="utf-8")
+    assert explain(strategy) == (text, "gemini")
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("failure", [RuntimeError("quota exceeded"), ConnectionError("network down")])
+def test_gemini_errors_fall_back_without_raising(monkeypatch, tmp_path, failure):
+    import explainer
+
+    def generate_content(*, model, contents):
+        raise failure
+
+    monkeypatch.setattr(explainer, "CACHE", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-placeholder")
+    _mock_genai(monkeypatch, generate_content)
+    strategy = json.loads((ROOT / "fixtures" / "default.json").read_text())["strategies"][0]
+
+    text, source = explain(strategy)
+
+    assert source == "template"
+    assert "NO-GO" in text
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_explainer_never_raises_for_invalid_report():
+    assert explain(None) == (
+        "Explanation unavailable; strategy report is invalid.",
+        "template",
+    )
 
 def test_approval_write_shape(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "REPORTS", tmp_path)
