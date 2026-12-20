@@ -20,7 +20,7 @@ The Python backend runs against isolated SQLite databases, manifests, policies, 
 
 ## What is real and what is simulated
 
-The incident is simulated: only the live database file inside the local sandbox is replaced with corruption bytes. No malware runs and no external or customer system is accessed. Recovery operations and checks execute for real on sandbox files: database snapshots are restored, journal entries are replayed, the lockfile is patched, baseline policies are restored, confirmed orders are checked against the trusted manifest, and health and other configured checks run.
+The incident, synthetic advisories, and safe/unsafe ground-truth labels are simulated demo inputs. Only the local sandbox's live database file is replaced with corruption bytes; no malware runs and no external or customer system is accessed. Recovery operations execute for real on sandbox files: database snapshots are restored, journal entries are replayed, the lockfile is patched, baseline policies are restored, and confirmed orders are checked against the trusted manifest. Health, integrity, policy, and recovery-objective checks run for real, and the deterministic decision engine computes its result from those checks. The hand-authored ground-truth labels are separate from that decision.
 
 The scenarios, faults, restore-point ages, advisory examples, and sample npm inventory are demo data. The npm sample is analyzed but not installed. Reported strategy durations are measured wall-clock time; slow mode adds clearly labeled demo waits. Those waits are not performance benchmarks. A human remains responsible for the recovery decision.
 
@@ -28,4 +28,10 @@ The scenarios, faults, restore-point ages, advisory examples, and sample npm inv
 
 The default results are A `NO-GO`, B `NO-GO`, and C `GO`. The injected C failures for an incompatible patch, vulnerable restore, missing transactions, or disabled policy produce `NO-GO`; missing trusted manifest evidence produces `UNCERTAIN`. The comparison's health-only baseline is intentionally limited to whether service health passes.
 
-This is a local MVP with one mini-shop ecosystem and a simulated incident. A `GO` result only means the configured checks passed; it is not a guarantee of safe recovery or a substitute for human review.
+This is a local MVP with one mini-shop recovery ecosystem and a simulated incident. A `GO` result only means the configured checks passed; it is not a guarantee of safe recovery or a substitute for human review.
+
+## Roadmap (not implemented)
+
+- Integrate a full dependency scanner such as Trivy or Syft; the current SBOM is assembled from the demo lockfiles and matched against synthetic advisories.
+- Add more ecosystems to the recovery simulation; the sample npm lockfile is analyzed but is not installed or used by the recovery strategies.
+- Build a full digital twin; the current graph is a small, explicitly modeled dependency and business-activity graph.

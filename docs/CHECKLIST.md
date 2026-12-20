@@ -5,3 +5,9 @@
 - [ ] Add all team members on Devpost.
 - [ ] Select the AI, Agentic Systems, Cybersecurity, and Dev Tools tracks as applicable.
 - [ ] Submit well before Dec 26, 2026 at 17:00 EST (23:00 in Morocco).
+
+## Keep project claims accurate
+
+- [ ] Say plainly that the incident, synthetic advisories, and ground-truth labels are simulated demo inputs.
+- [ ] Say that snapshot restores, journal replay, lockfile patching, integrity checks, and deterministic decisions execute for real in the local sandbox.
+- [ ] Describe a full Trivy/Syft scanner, more recovery ecosystems, and a full digital twin as roadmap items, not current features.
