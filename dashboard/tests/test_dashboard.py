@@ -26,6 +26,20 @@ def test_missing_and_malformed_fall_back(tmp_path):
     broken.write_text("{bad", encoding="utf-8")
     assert load_report(broken)[0]["scenario"] == "default"
 
+def test_scenario_names_fallback_includes_all_scenarios(monkeypatch):
+    def fail_to_list_scenarios(*args, **kwargs):
+        raise subprocess.TimeoutExpired("list-scenarios", 8)
+
+    monkeypatch.setattr(app.subprocess, "run", fail_to_list_scenarios)
+    assert app.scenario_names() == [
+        "default",
+        "c_incompatible_patch",
+        "c_vulnerable_restore",
+        "c_missing_transactions",
+        "c_policy_disabled",
+        "c_manifest_missing",
+    ]
+
 def test_template_fallback_without_key(monkeypatch, tmp_path):
     import explainer
     monkeypatch.setattr(explainer, "CACHE", tmp_path)

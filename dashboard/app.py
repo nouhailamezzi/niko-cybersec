@@ -34,7 +34,14 @@ def scenario_names():
             names = json.loads(run.stdout)
             if isinstance(names, list) and names: return [str(n) for n in names]
     except Exception: pass
-    return ["default", "c_manifest_missing"]
+    return [
+        "default",
+        "c_incompatible_patch",
+        "c_vulnerable_restore",
+        "c_missing_transactions",
+        "c_policy_disabled",
+        "c_manifest_missing",
+    ]
 def save_approval(report, decision, note="", report_path=None):
     normalized_decision = decision.strip().lower()
     if normalized_decision not in {"approve", "reject"}:
