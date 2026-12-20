@@ -1,0 +1,8 @@
+sandbox/
+reports/
+.env
+__pycache__/
+*.pyc
+.venv/
+.streamlit/secrets.toml
+dashboard/.cache/
