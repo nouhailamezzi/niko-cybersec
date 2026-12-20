@@ -78,3 +78,6 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
    - `data/constraints.json` is the source of truth for check IDs, criticality, and enabled state. Its defaults preserve the original seven checks and their prior criticality; each configured definition must match one implemented check.
    - Disabled checks are omitted from strategy and restore-point check results and are not required by the decision engine. Constraint definitions are also reported as optional metadata.
    - A rollback plan is included only when a strategy is recommended. Its steps are generic demo guidance and do not execute an additional rollback.
+
+19. **CI trigger scope**:
+   - The complete suite takes over two minutes in the current Windows environment, while the repository's demo runner and local setup are Windows-oriented. To avoid a full run on every branch push, CI runs automatically for pull requests targeting `main` and remains available through `workflow_dispatch`.
