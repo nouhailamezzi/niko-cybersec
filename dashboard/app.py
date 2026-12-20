@@ -1,10 +1,17 @@
 """NIKO recovery decision dashboard."""
-import json, subprocess, sys
+import hashlib
+import json
+import subprocess
+import sys
+from datetime import datetime, timezone
 from pathlib import Path
 import networkx as nx
 import plotly.graph_objects as go
 import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from niko.report_export import export_report_markdown
 FIXTURES = ROOT / "fixtures"
 REPORTS = ROOT / "reports"
 COLORS = {"GO":"#16834a", "NO-GO":"#bd3038", "RESTRICTED":"#c87816", "UNCERTAIN":"#687386"}
@@ -28,10 +35,31 @@ def scenario_names():
             if isinstance(names, list) and names: return [str(n) for n in names]
     except Exception: pass
     return ["default", "c_manifest_missing"]
-def save_approval(report, decision, note=""):
-    REPORTS.mkdir(exist_ok=True)
-    value = {"scenario":report.get("scenario"),"strategy":report.get("recommended"),"decision":decision.lower(),"note":note}
-    (REPORTS/"approvals.json").write_text(json.dumps(value,indent=2),encoding="utf-8")
+def save_approval(report, decision, note="", report_path=None):
+    normalized_decision = decision.strip().lower()
+    if normalized_decision not in {"approve", "reject"}:
+        raise ValueError("Decision must be Approve or Reject")
+    justification = note.strip()
+    if normalized_decision == "approve" and not justification:
+        raise ValueError("A justification note is required to approve a strategy")
+
+    report_file = Path(report_path) if report_path else REPORTS / "latest.json"
+    report_digest = hashlib.sha256(report_file.read_bytes()).hexdigest()
+    timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    value = {
+        "scenario": report.get("scenario"),
+        "strategy": report.get("recommended"),
+        "decision": normalized_decision,
+        "note": justification,
+        "justification": justification,
+        "report_sha256": report_digest,
+    }
+    value["approved_at" if normalized_decision == "approve" else "rejected_at"] = timestamp
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    (REPORTS / "approvals.json").write_text(
+        json.dumps(value, indent=2) + "\n",
+        encoding="utf-8",
+    )
     return value
 
 def duration_timing_label(report):
@@ -330,13 +358,27 @@ for col, strategy in zip(metric_cols, strategies):
 if isinstance(report.get("impact"), dict):
     render_impact(report["impact"])
 st.subheader("Human approval")
+report_download = export_report_markdown(report)
+st.download_button(
+    "Download decision report",
+    data=report_download,
+    file_name=f"{report.get('scenario', 'scenario')}-decision-report.md",
+    mime="text/markdown",
+)
 recommended = report.get("recommended")
 if not recommended: st.info("No GO strategy is recommended by this report.")
 else:
     target = next((s for s in strategies if s.get("id")==recommended),{})
     st.write(f"Recommended strategy: **{recommended} · {target.get('name','')}**")
     choice = st.radio("Your decision",["Approve","Reject"],horizontal=True,key="approval_choice")
-    note = st.text_input("Optional note")
+    note = st.text_area("Justification note")
     if st.button("Save human decision"):
-        save_approval(report, choice, note)
-        st.success("Human decision saved to reports/approvals.json")
+        report_path = Path(source)
+        if not report_path.is_absolute():
+            report_path = ROOT / report_path
+        try:
+            save_approval(report, choice, note, report_path=report_path)
+        except (OSError, ValueError) as exc:
+            st.error(f"Could not save human decision: {exc}")
+        else:
+            st.success("Human decision saved to reports/approvals.json")

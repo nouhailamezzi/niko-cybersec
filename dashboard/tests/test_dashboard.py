@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import sys
@@ -129,10 +130,36 @@ def test_explainer_never_raises_for_invalid_report():
 
 def test_approval_write_shape(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "REPORTS", tmp_path)
-    app.save_approval({"scenario":"default","recommended":"C"}, "Approve", "demo")
+    report = {"scenario":"default","recommended":"C"}
+    report_path = tmp_path / "report.json"
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+    value = app.save_approval(
+        report,
+        "Approve",
+        "Verified the evidence.",
+        report_path=report_path,
+    )
     path = tmp_path / "approvals.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["strategy"] == "C" and data["decision"] == "approve"
+    assert data["justification"] == "Verified the evidence."
+    assert data["note"] == data["justification"]
+    assert data["report_sha256"] == hashlib.sha256(report_path.read_bytes()).hexdigest()
+    assert data["approved_at"].endswith("Z")
+
+def test_approval_requires_justification(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "REPORTS", tmp_path)
+    report_path = tmp_path / "report.json"
+    report_path.write_text('{"scenario":"default"}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="justification note is required"):
+        app.save_approval(
+            {"scenario":"default","recommended":"C"},
+            "Approve",
+            "  ",
+            report_path=report_path,
+        )
+    assert not (tmp_path / "approvals.json").exists()
 
 
 def test_timing_label_only_marks_simulated_delay():
@@ -205,6 +232,10 @@ def test_new_report_views_render_from_fixtures(monkeypatch):
         if item["failed"] == "policy_admin_export"
     )
     assert expected_impact in {item.value for item in test_app.info}
+    assert any(
+        item.label == "Download decision report"
+        for item in test_app.get("download_button")
+    )
 
 
 def test_legacy_report_fixture_has_no_new_optional_sections():

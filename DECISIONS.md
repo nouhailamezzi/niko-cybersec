@@ -55,3 +55,8 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 13. **Dashboard view behavior**:
    - A generated `reports/comparison.json` takes precedence; when absent, the dashboard displays the checked-in comparison fixture. If both are missing, the comparison view is hidden.
    - The restore-point selector is for inspecting each seeded point and its checks; it does not alter the algorithmically selected point or a recovery decision.
+
+14. **Approval audit record and export**:
+   - The report digest is SHA-256 over the exact bytes of the report file shown in the dashboard. Approval requires a non-empty justification; the existing `note` key is retained as a compatibility copy.
+   - The existing single-record `approvals.json` format is preserved. Approvals use `approved_at`; rejections can be saved without a note and use `rejected_at`.
+   - Markdown export reflects the report's current strategy checks and optional analysis sections; it does not replace the JSON report.

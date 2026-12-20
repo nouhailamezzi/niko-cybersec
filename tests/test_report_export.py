@@ -1,0 +1,48 @@
+"""Tests for Markdown decision report exports."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from niko.report_export import export_report_markdown
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_markdown_export_includes_decisions_and_available_analysis_sections() -> None:
+    report = json.loads((ROOT / "fixtures" / "default.json").read_text(encoding="utf-8"))
+
+    markdown = export_report_markdown(report)
+
+    assert "# NIKO Recovery Decision Report" in markdown
+    assert "## Strategy decisions" in markdown
+    assert "### C · Verified recovery" in markdown
+    assert "## Restore points" in markdown
+    assert "## Version options" in markdown
+    assert "## SBOM" in markdown
+    assert "## Impact analysis" in markdown
+
+
+def test_markdown_table_cells_escape_pipe_and_newline() -> None:
+    markdown = export_report_markdown(
+        {
+            "strategies": [
+                {
+                    "id": "A",
+                    "name": "Example",
+                    "checks": [
+                        {
+                            "id": "service_health",
+                            "critical": True,
+                            "status": "pass",
+                            "detail": "first | second\nthird",
+                        }
+                    ],
+                    "metrics": {},
+                }
+            ]
+        }
+    )
+
+    assert "first \\| second third" in markdown
