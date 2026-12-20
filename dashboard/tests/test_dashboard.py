@@ -214,6 +214,7 @@ def test_slow_demo_runs_project_cli_and_dependency_graph(monkeypatch):
     command, kwargs = run_calls[0]
     assert command[:3] == [sys.executable, "-m", "niko.cli"]
     assert command[-1] == "--slow"
+    assert Path(command[command.index("--sandbox-dir") + 1]) == ROOT / "sandbox" / "dashboard"
     assert kwargs["cwd"] == ROOT
     assert any("Recovery dependency path" in item.value for item in test_app.subheader)
     assert len(test_app.get("plotly_chart")) == 2
@@ -283,8 +284,25 @@ def test_comparison_view_hides_when_data_is_missing(tmp_path):
         ("c_manifest_missing", "UNCERTAIN"),
     ],
 )
-def test_scenario_runs_through_dashboard_and_real_cli(scenario, expected_c, monkeypatch):
+def test_scenario_runs_through_dashboard_and_real_cli(
+    scenario, expected_c, monkeypatch, tmp_path
+):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    report_path = tmp_path / "scenario-report.json"
+    original_run = subprocess.run
+    cli_results = []
+
+    def run_with_isolated_report(command, **kwargs):
+        if command[3:4] == ["run"]:
+            command = command.copy()
+            command[command.index("--out") + 1] = str(report_path)
+            command[command.index("--sandbox-dir") + 1] = str(tmp_path / "sandbox")
+            result = original_run(command, **kwargs)
+            cli_results.append(result)
+            return result
+        return original_run(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run_with_isolated_report)
     test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
     next(
         item for item in test_app.selectbox
@@ -293,7 +311,9 @@ def test_scenario_runs_through_dashboard_and_real_cli(scenario, expected_c, monk
     next(button for button in test_app.button if button.label == "Run scenario").click().run(timeout=120)
 
     assert not test_app.exception
-    report = json.loads((ROOT / "reports" / "latest.json").read_text(encoding="utf-8"))
+    assert cli_results, [item.value for item in test_app.error]
+    assert cli_results[-1].returncode == 0, cli_results[-1].stderr
+    report = json.loads(report_path.read_text(encoding="utf-8"))
     assert report["scenario"] == scenario
     decisions = {strategy["id"]: strategy["decision"] for strategy in report["strategies"]}
     assert decisions == {"A":"NO-GO", "B":"NO-GO", "C":expected_c}

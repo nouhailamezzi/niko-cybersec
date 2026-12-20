@@ -357,7 +357,18 @@ with st.sidebar:
     slow_demo = st.checkbox("Slow demo mode")
     if st.button("Run scenario", type="primary", width="stretch"):
         try:
-            command = [sys.executable,"-m","niko.cli","run","--scenario",selected,"--out","reports/latest.json"]
+            command = [
+                sys.executable,
+                "-m",
+                "niko.cli",
+                "run",
+                "--scenario",
+                selected,
+                "--out",
+                "reports/latest.json",
+                "--sandbox-dir",
+                str(ROOT / "sandbox" / "dashboard"),
+            ]
             if slow_demo:
                 command.append("--slow")
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=120)
