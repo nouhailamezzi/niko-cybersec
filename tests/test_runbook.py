@@ -10,6 +10,7 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+from niko import runbook as runbook_module
 from niko.runbook import generate_runbook
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,3 +119,86 @@ def test_dashboard_exposes_recovery_runbook_download() -> None:
     download_labels = [button.label for button in app.get("download_button")]
     assert "Download decision report" in download_labels
     assert "Download recovery runbook" in download_labels
+
+
+def _dashboard_with_report(monkeypatch, report: dict) -> tuple[AppTest, list[dict], list[str]]:
+    report_path = ROOT / "reports" / "latest.json"
+    original_read_text = Path.read_text
+    report_json = json.dumps(report)
+
+    def read_report(path, *args, **kwargs):
+        if path == report_path:
+            return report_json
+        return original_read_text(path, *args, **kwargs)
+
+    generated_reports = []
+    generated_markdown = []
+    original_generate_runbook = runbook_module.generate_runbook
+
+    def capture_runbook(loaded_report):
+        generated_reports.append(loaded_report)
+        markdown = original_generate_runbook(loaded_report)
+        generated_markdown.append(markdown)
+        return markdown
+
+    monkeypatch.setattr(Path, "read_text", read_report)
+    monkeypatch.setattr(runbook_module, "generate_runbook", capture_runbook)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    app = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=30)
+    app.run()
+    return app, generated_reports, generated_markdown
+
+
+def test_dashboard_runbook_download_handles_report_without_optional_sections(
+    monkeypatch, tmp_path: Path
+) -> None:
+    report = _report_from_cli(tmp_path, "default")
+    optional_sections = {
+        "rollback_plan",
+        "continuity",
+        "restore_points",
+        "version_options",
+        "sbom",
+        "impact",
+    }
+    for section in optional_sections:
+        report.pop(section, None)
+
+    app, generated_reports, generated_markdown = _dashboard_with_report(
+        monkeypatch, report
+    )
+
+    assert not app.exception
+    assert generated_reports == [report]
+    assert "Download recovery runbook" in [
+        button.label for button in app.get("download_button")
+    ]
+    assert len(generated_markdown) == 1
+    assert "**Recommended strategy:** C — Verified recovery" in generated_markdown[0]
+    assert "### Ordered recovery steps" in generated_markdown[0]
+    assert "## Restore points" not in generated_markdown[0]
+    assert "## Business continuity" not in generated_markdown[0]
+
+
+def test_dashboard_runbook_download_handles_uncertain_report(
+    monkeypatch, tmp_path: Path
+) -> None:
+    report = _report_from_cli(tmp_path, "c_manifest_missing")
+    strategy_c = next(strategy for strategy in report["strategies"] if strategy["id"] == "C")
+
+    app, generated_reports, generated_markdown = _dashboard_with_report(
+        monkeypatch, report
+    )
+
+    assert report["recommended"] is None
+    assert strategy_c["decision"] == "UNCERTAIN"
+    assert not app.exception
+    assert generated_reports == [report]
+    assert "Download recovery runbook" in [
+        button.label for button in app.get("download_button")
+    ]
+    assert len(generated_markdown) == 1
+    assert "**No recovery is approved by this report.**" in generated_markdown[0]
+    assert "### Ordered recovery steps" not in generated_markdown[0]
+    assert "manifest_available error" in generated_markdown[0]
