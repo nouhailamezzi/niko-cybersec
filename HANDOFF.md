@@ -15,7 +15,7 @@ From the repository root in PowerShell:
 & .\run_demo.ps1
 ```
 
-The script uses `.venv\Scripts\python.exe`, creates `.venv` if it is missing, installs `requirements.txt` and `dashboard/requirements.txt`, runs the full test suite, then runs the default scenario with `--slow`.
+The script uses `.venv\Scripts\python.exe`, creates `.venv` if it is missing, installs `requirements.txt` and `dashboard/requirements.txt`, runs the full test suite, then runs the default scenario with `--slow` in `sandbox\run-demo`. It uses PowerShell's non-terminating native-command error handling so benign stderr output from Python tools does not stop the script.
 
 Start the dashboard in another PowerShell window:
 
@@ -38,7 +38,7 @@ For any scenario, use:
 .\.venv\Scripts\python.exe -m niko.cli run --scenario <scenario> --out <report.json> --sandbox-dir <sandbox-directory>
 ```
 
-The dashboard's **Run scenario** control invokes `python -m niko.cli` with `sys.executable` and the repository root as its working directory. **Slow demo mode** passes `--slow`, adding about 3, 12, and 25 seconds to A, B, and C. This is demo timing only; the schema keeps `timing_mode` optional and accepts `real` or `simulated_delay`.
+The dashboard's **Run scenario** control invokes `python -m niko.cli` with `sys.executable` and the repository root as its working directory, using the isolated `sandbox\dashboard` directory. **Slow demo mode** passes `--slow`, adding about 3, 12, and 25 seconds to A, B, and C. This is demo timing only; the schema keeps `timing_mode` optional and accepts `real` or `simulated_delay`.
 
 The spoken narration in [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) is 191 words, about 1 minute 28 seconds at 130 words per minute. Its schedule includes the slow-mode wait and the four requested dashboard highlights, plus the UNCERTAIN example and human approval.
 
@@ -77,11 +77,11 @@ Commands and results:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-# After the dashboard fallback regression fix: 70 passed in 132.30s
+# 71 passed in 269.36s
 
 & .\run_demo.ps1
-# Dependency installation succeeded.
-# 70 passed in 126.12s.
+# Both requirements installs succeeded.
+# 71 passed in 238.60s.
 # Slow default CLI run: A=NO-GO, B=NO-GO, C=GO; recommended=C.
 ```
 
@@ -89,7 +89,7 @@ All six scenarios were run via the real CLI with separate temporary report and s
 
 ```powershell
 $python = Join-Path (Get-Location) '.venv\Scripts\python.exe'
-$tempRoot = Join-Path $env:TEMP ('niko-final-cli-' + [Guid]::NewGuid().ToString('N'))
+$tempRoot = Join-Path $env:TEMP ('niko-unverifiable-cli-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tempRoot | Out-Null
 $scenarios = @('default','c_incompatible_patch','c_vulnerable_restore','c_missing_transactions','c_policy_disabled','c_manifest_missing')
 try {
@@ -118,9 +118,9 @@ Observed decisions:
 | `c_policy_disabled` | NO-GO | NO-GO | NO-GO |
 | `c_manifest_missing` | NO-GO | NO-GO | UNCERTAIN |
 
-The full suite includes Streamlit AppTest coverage that runs all six scenarios through the dashboard's real CLI subprocess flow, as well as tests for the dashboard sections, report compatibility, approvals, and Gemini success/fallback behavior.
+The full suite includes Streamlit AppTest coverage that runs all six scenarios through the dashboard's real CLI subprocess flow with isolated temporary report and sandbox paths, as well as tests for the dashboard sections, report compatibility, approvals, and Gemini success/fallback behavior.
 
-The full suite first exposed an intermittent CLI-discovery timeout in the dashboard selector. The fallback now keeps all six scenarios selectable, a focused regression test covers that fallback, and the final full suite passed.
+The full suite first exposed an intermittent CLI-discovery timeout in the dashboard selector. The fallback now keeps all six scenarios selectable, a focused regression test covers that fallback, and dashboard/demo runs use separate sandbox directories to avoid collisions with other local CLI runs.
 
 The comparison command was run exactly as:
 
@@ -128,9 +128,9 @@ The comparison command was run exactly as:
 .\.venv\Scripts\python.exe -m niko.cli compare --out reports/comparison.json
 ```
 
-Result: 6 scenarios, 18 strategy rows; `unsafe_approved_by_baseline=15`, `blocked_by_niko=16`, `uncertain=1`, `baseline_wrong=15`, `niko_wrong=0`, and `false_blocks=0`.
+Result: 6 scenarios, 18 strategy rows; `unsafe_approved_by_baseline=15`, `blocked_by_niko=16`, `uncertain=1`, `baseline_wrong=16`, `niko_wrong=0`, `false_blocks=0`, and `unverifiable_cases=1`.
 
-The ground-truth label `c_manifest_missing/C` is flagged as arguable: the simulator marks its recovery state safe, but the missing manifest leaves transaction integrity unverifiable. See [GROUND_TRUTH.md](docs/GROUND_TRUTH.md). No test-run optimization was applied because shared sandbox/report reuse risks state leakage and races; the rationale is in [DECISIONS.md](DECISIONS.md).
+The ground-truth label `c_manifest_missing/C` is `unverifiable`: without the trusted manifest, transaction integrity and the recovery objective cannot be confirmed. Baseline `GO` counts as wrong for this case; NIKO's `UNCERTAIN` decision is correct. False blocks count only safe strategies that NIKO blocked. See [GROUND_TRUTH.md](docs/GROUND_TRUTH.md). No test-run optimization was applied because shared sandbox/report reuse risks state leakage and races; the rationale is in [DECISIONS.md](DECISIONS.md).
 
 The GitHub CLI was not installed, so no pull request was created. Its title and description are prepared in [PR_DESCRIPTION.md](docs/PR_DESCRIPTION.md). The GitHub Actions workflow runs for pull requests targeting `main` and on manual dispatch; it has not yet been independently confirmed in GitHub Actions.
 

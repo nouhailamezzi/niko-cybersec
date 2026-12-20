@@ -1,6 +1,6 @@
 # Ground-truth labels
 
-These are the explicit simulator labels in `niko/ground_truth.py`. Reasons below cite the checks produced by the actual scenario runs. `safe` describes the recovery state as seeded or fault-injected by the simulator; `unsafe` identifies a modeled vulnerability or failed recovery requirement.
+These are the explicit simulator labels in `niko/ground_truth.py`. Reasons below cite the checks produced by the actual scenario runs. `safe` describes a recovery that meets the modeled requirements; `unsafe` identifies a modeled vulnerability or failed recovery requirement; `unverifiable` means the available evidence cannot establish either outcome.
 
 | Scenario | Strategy | Label | Reason based on executed checks | Arguable? |
 |---|---|---|---|---|
@@ -21,6 +21,6 @@ These are the explicit simulator labels in `niko/ground_truth.py`. Reasons below
 | `c_policy_disabled` | C | unsafe | `policies_conformant` fails because the injected recovery leaves a policy disabled. | No |
 | `c_manifest_missing` | A | unsafe | `patch_present` fails because the latest snapshot retains the vulnerable dependency. | No |
 | `c_manifest_missing` | B | unsafe | `transactions_intact`, `policies_conformant`, and `rpo_met` fail for the stale snapshot. | No |
-| `c_manifest_missing` | C | safe | The simulated recovery state passes health, patch, and policy checks, but `manifest_available`, `transactions_intact`, and `rpo_met` return `error`. | Yes: the simulator marks the underlying recovery state safe, but the missing manifest prevents verifying transaction integrity; a cautious reviewer could treat safety as unknown. |
+| `c_manifest_missing` | C | unverifiable | `manifest_available`, `transactions_intact`, and `rpo_met` return `error` because the trusted manifest is missing, so transaction integrity cannot be verified. | No |
 
-The labels are hand-authored expectations for these specific injected conditions, not labels learned from production data or an independent real-world oracle. The comparison uses a deliberately simple baseline (`GO` when `service_health` passes) and evaluates 18 strategy outcomes across six simulated scenarios. This is a small, controlled experiment for illustrating how health-only approval differs from the configured NIKO checks; it is not a general accuracy claim.
+The labels are hand-authored expectations for these specific injected conditions, not labels learned from production data or an independent real-world oracle. For an `unverifiable` case, the baseline is counted wrong only if it returns `GO`; NIKO is counted wrong only if it returns `GO`, so `UNCERTAIN` is not treated as an unsafe approval. False blocks count only safe strategies that NIKO blocked. The comparison uses a deliberately simple baseline (`GO` when `service_health` passes) and evaluates 18 strategy outcomes across six simulated scenarios. This is a small, controlled experiment for illustrating how health-only approval differs from the configured NIKO checks; it is not a general accuracy claim.
