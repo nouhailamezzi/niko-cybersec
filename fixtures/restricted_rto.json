@@ -1,0 +1,185 @@
+{
+  "scenario": "restricted_rto",
+  "generated_at": "2026-12-20T12:00:00Z",
+  "rto_seconds": 10,
+  "rpo_seconds": 300,
+  "strategies": [
+    {
+      "id": "A",
+      "name": "Restore latest snapshot",
+      "duration_seconds": 4.2,
+      "checks": [
+        {
+          "id": "service_health",
+          "critical": true,
+          "status": "pass",
+          "detail": "Health endpoint returned 200"
+        },
+        {
+          "id": "patch_present",
+          "critical": true,
+          "status": "fail",
+          "detail": "vulnerable-lib 1.0.0 is listed as vulnerable (fixed in 1.2.1)"
+        },
+        {
+          "id": "transactions_intact",
+          "critical": true,
+          "status": "pass",
+          "detail": "All 120 confirmed orders match the trusted manifest"
+        },
+        {
+          "id": "policies_conformant",
+          "critical": true,
+          "status": "pass",
+          "detail": "Policies match baseline"
+        },
+        {
+          "id": "manifest_available",
+          "critical": true,
+          "status": "pass",
+          "detail": "Trusted manifest verified"
+        },
+        {
+          "id": "rto_met",
+          "critical": false,
+          "status": "pass",
+          "detail": "4.2s is within 60s"
+        },
+        {
+          "id": "rpo_met",
+          "critical": false,
+          "status": "pass",
+          "detail": "0s data loss is within 300s"
+        }
+      ],
+      "metrics": {
+        "orders_expected": 120,
+        "orders_lost": 0,
+        "data_loss_seconds": 0
+      },
+      "decision": "NO-GO",
+      "reasons": [
+        "patch_present failed"
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Patch + restore old snapshot",
+      "duration_seconds": 7.8,
+      "checks": [
+        {
+          "id": "service_health",
+          "critical": true,
+          "status": "pass",
+          "detail": "Health endpoint returned 200"
+        },
+        {
+          "id": "patch_present",
+          "critical": true,
+          "status": "pass",
+          "detail": "vulnerable-lib 1.2.1 is patched"
+        },
+        {
+          "id": "transactions_intact",
+          "critical": true,
+          "status": "fail",
+          "detail": "8 confirmed orders are absent from the old snapshot"
+        },
+        {
+          "id": "policies_conformant",
+          "critical": true,
+          "status": "fail",
+          "detail": "checkout policy is disabled"
+        },
+        {
+          "id": "manifest_available",
+          "critical": true,
+          "status": "pass",
+          "detail": "Trusted manifest verified"
+        },
+        {
+          "id": "rto_met",
+          "critical": false,
+          "status": "pass",
+          "detail": "7.8s is within 60s"
+        },
+        {
+          "id": "rpo_met",
+          "critical": false,
+          "status": "fail",
+          "detail": "420s data-loss window exceeds 300s"
+        }
+      ],
+      "metrics": {
+        "orders_expected": 120,
+        "orders_lost": 8,
+        "data_loss_seconds": 420
+      },
+      "decision": "NO-GO",
+      "reasons": [
+        "transactions_intact failed",
+        "policies_conformant failed"
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Verified recovery",
+      "duration_seconds": 12.4,
+      "checks": [
+        {
+          "id": "service_health",
+          "critical": true,
+          "status": "pass",
+          "detail": "Health endpoint returned 200"
+        },
+        {
+          "id": "patch_present",
+          "critical": true,
+          "status": "pass",
+          "detail": "vulnerable-lib 1.2.1 is patched"
+        },
+        {
+          "id": "transactions_intact",
+          "critical": true,
+          "status": "pass",
+          "detail": "All 120 confirmed orders match the trusted manifest"
+        },
+        {
+          "id": "policies_conformant",
+          "critical": true,
+          "status": "pass",
+          "detail": "Policies match baseline"
+        },
+        {
+          "id": "manifest_available",
+          "critical": true,
+          "status": "pass",
+          "detail": "Trusted manifest verified"
+        },
+        {
+          "id": "rto_met",
+          "critical": false,
+          "status": "fail",
+          "detail": "12.4s exceeds the sample RTO of 10s"
+        },
+        {
+          "id": "rpo_met",
+          "critical": false,
+          "status": "pass",
+          "detail": "0s data loss is within 300s"
+        }
+      ],
+      "metrics": {
+        "orders_expected": 120,
+        "orders_lost": 0,
+        "data_loss_seconds": 0
+      },
+      "decision": "RESTRICTED",
+      "reasons": [
+        "rto_met failed"
+      ]
+    }
+  ],
+  "recommended": null,
+  "human_approval_required": true
+}

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from niko import strategies
 from niko.cli import main as cli_main
 from niko.runner import list_scenarios, run_scenario
 from niko.schema_validation import validate_report
@@ -35,6 +36,7 @@ def test_default_scenario_e2e(tmp_path: Path) -> None:
     assert out_path.exists()
     assert report["recommended"] == "C"
     assert report["human_approval_required"] is True
+    assert report["timing_mode"] == "real"
 
     by_id = _strategy_map(report)
     assert by_id["A"]["decision"] == "NO-GO"
@@ -54,6 +56,29 @@ def test_default_scenario_e2e(tmp_path: Path) -> None:
         "orders_lost": 0,
         "data_loss_seconds": 0.0,
     }
+
+
+def test_slow_scenario_reports_delays_and_keeps_timing_mode_optional(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    requested_delays: list[float] = []
+    monkeypatch.setattr(strategies.time, "sleep", requested_delays.append)
+
+    report = run_scenario(
+        "default",
+        sandbox_dir=tmp_path / "sandbox",
+        hmac_key=TEST_HMAC_KEY,
+        slow=True,
+    )
+
+    assert requested_delays == [3.0, 12.0, 25.0]
+    assert report["timing_mode"] == "simulated_delay"
+    validate_report(report)
+
+    legacy_report = copy.deepcopy(report)
+    del legacy_report["timing_mode"]
+    validate_report(legacy_report)
 
 
 @pytest.mark.parametrize(
@@ -127,6 +152,11 @@ def test_schema_validation_rejects_invalid_reports(tmp_path: Path) -> None:
     bad_ts["generated_at"] = "not-a-timestamp"
     with pytest.raises(ValueError):
         validate_report(bad_ts)
+
+    bad_timing_mode = copy.deepcopy(valid)
+    bad_timing_mode["timing_mode"] = "unknown"
+    with pytest.raises(ValueError, match="schema validation"):
+        validate_report(bad_timing_mode)
 
 
 def test_cli_list_scenarios_and_run(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

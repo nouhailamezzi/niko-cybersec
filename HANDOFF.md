@@ -20,7 +20,7 @@ python -m venv .venv
 # Run default scenario and write validated report
 .venv\Scripts\python.exe -m niko.cli run --scenario default --out reports/latest.json
 
-# Optional demo realism sleeps
+# Optional strategy-specific demo delays (~3s / ~12s / ~25s for A / B / C)
 .venv\Scripts\python.exe -m niko.cli run --scenario default --out reports/latest.json --slow
 
 # Run any fault-injection scenario
@@ -57,8 +57,8 @@ Optional environment variable:
 - **Checks (`niko/checks.py`)**: All 7 SPEC checks (`service_health`, `patch_present`, `transactions_intact`, `policies_conformant`, `manifest_available`, `rto_met`, `rpo_met`) returning `pass` | `fail` | `error`, `detail`, and `evidence`.
 - **Decision engine (`niko/decision.py`)**: Pure deterministic functions implementing exact SPEC precedence (`missing`/`error` -> `UNCERTAIN`, critical `fail` -> `NO-GO`, non-critical `fail` -> `RESTRICTED`, else `GO`; `recommended` = fastest `GO` or `null`).
 - **Schema validator (`niko/schema_validation.py`)**: Validates every emitted report against `schema/report.schema.json`.
-- **Scenario runner & CLI (`niko/runner.py`, `niko/cli.py`)**: Implements all 6 scenarios (`default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, `c_manifest_missing`), `list-scenarios`, and `run`.
-- **Test suite (`tests/`)**: 25 isolated tests covering every check, every decision rule, mini-shop RBAC + sandbox safety, all 6 end-to-end scenarios, schema rejection cases, and CLI execution.
+- **Scenario runner & CLI (`niko/runner.py`, `niko/cli.py`)**: Implements all 6 scenarios (`default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, `c_manifest_missing`), `list-scenarios`, and `run`. `--slow` adds strategy-specific wall-clock delays (about 3s / 12s / 25s for A / B / C); reports identify `timing_mode` as `real` or `simulated_delay`.
+- **Test suite (`tests/`)**: 26 isolated backend tests covering every check, every decision rule, mini-shop RBAC + sandbox safety, all 6 end-to-end scenarios, schema rejection cases, and CLI execution.
 
 ## What Is Simplified or Missing
 

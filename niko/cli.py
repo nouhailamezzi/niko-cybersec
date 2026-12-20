@@ -52,7 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--slow",
         action="store_true",
-        help="Add small sleeps to simulate realistic step durations.",
+        help="Add strategy-specific demo delays (about 3s for A, 12s for B, 25s for C).",
     )
 
     subparsers.add_parser(

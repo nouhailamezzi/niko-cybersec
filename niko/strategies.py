@@ -14,6 +14,12 @@ from niko.config import ADVISORIES_PATH, POLICY_BASELINE_PATH, ensure_within_dir
 from niko.shop.db import fetch_policies, insert_orders, replace_policies
 from niko.shop.seed import SandboxLayout, load_policy_baseline
 
+SLOW_DELAYS_SECONDS = {
+    "A": 3.0,
+    "B": 12.0,
+    "C": 25.0,
+}
+
 
 @dataclass(frozen=True)
 class StrategyFaults:
@@ -121,7 +127,7 @@ def execute_strategy_a(
     shutil.copy2(layout.snapshot_latest_lockfile, lockfile_path)
     actions.append("restored snapshot_latest/requirements.lock (unpatched)")
     if slow:
-        time.sleep(0.35)
+        time.sleep(SLOW_DELAYS_SECONDS["A"])
     duration = time.perf_counter() - t0
 
     return StrategyExecution(
@@ -159,7 +165,7 @@ def execute_strategy_b(
     _disable_policy(db_path, "/admin/export")
     actions.append("patch migration disabled access policy /admin/export")
     if slow:
-        time.sleep(0.75)
+        time.sleep(SLOW_DELAYS_SECONDS["B"])
     duration = time.perf_counter() - t0
 
     return StrategyExecution(
@@ -241,7 +247,7 @@ def execute_strategy_c(
         actions.append(f"fault injected: disabled policy {active_faults.disable_policy_endpoint}")
 
     if slow:
-        time.sleep(1.15)
+        time.sleep(SLOW_DELAYS_SECONDS["C"])
     duration = time.perf_counter() - t0
 
     return StrategyExecution(

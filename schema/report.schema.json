@@ -35,6 +35,11 @@
       "minimum": 0,
       "description": "Recovery Point Objective threshold in seconds."
     },
+    "timing_mode": {
+      "type": "string",
+      "enum": ["real", "simulated_delay"],
+      "description": "Whether durations use measured execution time alone or include demo delays."
+    },
     "strategies": {
       "type": "array",
       "minItems": 1,

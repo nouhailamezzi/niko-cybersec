@@ -137,6 +137,7 @@ def run_scenario(
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "rto_seconds": float(rto_seconds),
         "rpo_seconds": float(rpo_seconds),
+        "timing_mode": "simulated_delay" if slow else "real",
         "strategies": strategy_reports,
         "recommended": choose_recommended_strategy(strategy_reports),
         "human_approval_required": True,

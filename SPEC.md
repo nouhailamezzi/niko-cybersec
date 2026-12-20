@@ -26,7 +26,7 @@ Strategies:
 - A "Restore latest snapshot": fast; snapshot is recent (orders intact, policies OK) but lockfile still vulnerable.
 - B "Patch + restore old snapshot": patched, but old snapshot misses recent confirmed orders and the patch migration disables an access policy.
 - C "Verified recovery": restore snapshot + replay transaction journal + apply patch + restore baseline policies, verified before cutover.
-Durations are MEASURED wall-clock (optionally add --slow to add small sleeps for demo realism). Never hardcode results.
+Durations are MEASURED wall-clock (optionally add `--slow` to add demo delays of about 3 s for A, 12 s for B, and 25 s for C). Never hardcode results. Reports include optional `timing_mode` (`real` or `simulated_delay`); the field remains optional in the schema for older reports.
 
 ## Checks (per strategy)
 id, critical, rule
@@ -58,6 +58,7 @@ Also: python -m niko.cli list-scenarios (prints JSON list of names).
   "generated_at": "2026-12-21T10:00:00Z",
   "rto_seconds": 60,
   "rpo_seconds": 300,
+  "timing_mode": "real",
   "strategies": [
     {
       "id": "A",
