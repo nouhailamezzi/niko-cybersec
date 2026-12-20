@@ -41,3 +41,8 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 10. **Package version options**:
    - The synthetic advisory's safe older pin (`0.9.9`) is not listed as vulnerable. The advisor prefers the fixed version when both versions pass health and patch checks; it recommends the safe older version only when roll-forward fails one of those checks and downgrade passes both.
    - Version options run in separate copies. The simulated incompatible-patch marker is applied only to the roll-forward copy, so the downgrade test isolates the effect of the package version.
+
+11. **Demo SBOM inputs and representation**:
+   - The PyPI lockfile has 10 pinned demo packages, including two synthetic vulnerable pins. The sample npm lockfile has five package entries, including two more synthetic vulnerable pins; none are fetched or installed.
+   - `sbom.components` is the report-friendly annotated inventory. `sbom.cyclonedx` contains a CycloneDX 1.5 BOM with the same components and NIKO analysis carried as CycloneDX properties.
+   - `patch_present` evaluates PyPI advisories against the requirements lockfile only; npm advisories are matched by the SBOM generator against the sample npm lockfile.

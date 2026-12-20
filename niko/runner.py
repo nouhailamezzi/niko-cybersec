@@ -22,6 +22,7 @@ from niko.config import (
 from niko.decision import choose_recommended_strategy, evaluate_strategy_decision
 from niko.incident import simulate_ransomware_incident
 from niko.restore_points import build_restore_points
+from niko.sbom import build_sbom
 from niko.schema_validation import validate_report
 from niko.shop.seed import seed_sandbox
 from niko.strategies import STRATEGY_EXECUTORS, StrategyFaults
@@ -155,6 +156,10 @@ def run_scenario(
         "version_options": build_version_options(
             version_advisor_execution,
             sandbox_root=layout.root,
+            advisories_path=advisories_path,
+        ),
+        "sbom": build_sbom(
+            layout.snapshot_latest_lockfile,
             advisories_path=advisories_path,
         ),
         "strategies": strategy_reports,

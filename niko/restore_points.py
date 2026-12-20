@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -17,7 +16,7 @@ from niko.config import (
 )
 from niko.shop.db import fetch_policies, replace_policies
 from niko.shop.seed import SandboxLayout
-from niko.strategies import StrategyExecution
+from niko.strategies import StrategyExecution, patch_vulnerable_packages
 
 DEFAULT_RESTORE_POINT_RETENTION_MINUTES = 60
 _RESTORE_POINT_SEEDS = (
@@ -28,14 +27,6 @@ _RESTORE_POINT_SEEDS = (
 )
 
 
-def _fixed_version(advisories_path: Path) -> str:
-    advisories = json.loads(advisories_path.read_text(encoding="utf-8"))
-    for advisory in advisories:
-        if str(advisory.get("package", "")).lower() == "vulnerable-lib":
-            return str(advisory["fixed_version"])
-    raise ValueError("No fixed version found for vulnerable-lib")
-
-
 def _seed_restore_point(
     layout: SandboxLayout,
     restore_root: Path,
@@ -43,7 +34,7 @@ def _seed_restore_point(
     snapshot: str,
     patched: bool,
     disable_policy: bool,
-    fixed_version: str,
+    advisories_path: Path,
 ) -> tuple[Path, Path, Path]:
     point_dir = ensure_within_dir(restore_root / point_id, layout.root)
     point_dir.mkdir(parents=True, exist_ok=True)
@@ -57,11 +48,7 @@ def _seed_restore_point(
     shutil.copy2(source_lockfile, lockfile_path)
 
     if patched:
-        content = lockfile_path.read_text(encoding="utf-8")
-        lockfile_path.write_text(
-            content.replace("vulnerable-lib==1.0.0", f"vulnerable-lib=={fixed_version}"),
-            encoding="utf-8",
-        )
+        patch_vulnerable_packages(lockfile_path, advisories_path)
     if disable_policy:
         policies = fetch_policies(db_path)
         for policy in policies:
@@ -87,8 +74,6 @@ def build_restore_points(
     if restore_root.exists():
         shutil.rmtree(restore_root)
     restore_root.mkdir(parents=True, exist_ok=True)
-    fixed_version = _fixed_version(advisories_path)
-
     points: list[dict[str, Any]] = []
     for point_id, age_minutes, snapshot, patched, disable_policy in _RESTORE_POINT_SEEDS:
         point_dir, db_path, lockfile_path = _seed_restore_point(
@@ -98,7 +83,7 @@ def build_restore_points(
             snapshot,
             patched,
             disable_policy,
-            fixed_version,
+            advisories_path,
         )
         execution = StrategyExecution(
             id=point_id,

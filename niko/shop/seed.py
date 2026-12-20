@@ -28,6 +28,13 @@ LOCKFILE_VULNERABLE = (
     "fastapi==0.115.0\n"
     "pydantic==2.9.0\n"
     "vulnerable-lib==1.0.0\n"
+    "httpx==0.27.0\n"
+    "starlette==0.41.0\n"
+    "uvicorn==0.30.0\n"
+    "typing-extensions==4.12.0\n"
+    "safe-utils==2.4.0\n"
+    "unsafe-utils==0.5.0\n"
+    "shop-core==1.3.2\n"
 )
 
 CUSTOMERS = (

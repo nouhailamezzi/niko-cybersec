@@ -10,7 +10,7 @@ from typing import Any
 
 from niko.checks import check_patch_present, check_service_health
 from niko.config import ADVISORIES_PATH, ensure_within_dir
-from niko.strategies import StrategyExecution
+from niko.strategies import StrategyExecution, patch_vulnerable_packages
 
 
 def _lockfile_versions(lockfile_path: Path) -> dict[str, str]:
@@ -74,6 +74,11 @@ def build_version_options(
         lockfile_path = option_dir / "requirements.lock"
         shutil.copy2(execution.db_path, db_path)
         shutil.copy2(execution.lockfile_path, lockfile_path)
+        patch_vulnerable_packages(
+            lockfile_path,
+            advisories_path,
+            exclude_package=package,
+        )
         _write_version(lockfile_path, package, version)
 
         # A patch-incompatibility marker applies only to the roll-forward candidate.

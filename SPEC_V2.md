@@ -48,7 +48,24 @@ Every section below is optional so reports written before these features remain 
         "fixed_version": null
       }
     ],
-    "summary": {"total": 1, "vulnerable": 0}
+    "summary": {"total": 1, "vulnerable": 0},
+    "cyclonedx": {
+      "bomFormat": "CycloneDX",
+      "specVersion": "1.5",
+      "version": 1,
+      "components": [
+        {
+          "type": "library",
+          "name": "example-package",
+          "version": "1.0.0",
+          "purl": "pkg:pypi/example-package@1.0.0",
+          "properties": [
+            {"name": "niko:ecosystem", "value": "pypi"},
+            {"name": "niko:vulnerable", "value": "false"}
+          ]
+        }
+      ]
+    }
   },
   "impact": {
     "nodes": [],

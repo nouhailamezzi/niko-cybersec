@@ -137,6 +137,8 @@ def check_patch_present(
     findings: list[dict[str, Any]] = []
     checked_versions: dict[str, str] = {}
     for adv in advisories:
+        if str(adv.get("ecosystem", "pypi")).strip().lower() != "pypi":
+            continue
         pkg = str(adv.get("package", "")).strip().lower()
         if not pkg:
             continue
