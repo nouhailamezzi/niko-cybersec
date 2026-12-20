@@ -1,0 +1,17 @@
+[
+  {
+    "endpoint": "/orders",
+    "required_role": "operator",
+    "enabled": true
+  },
+  {
+    "endpoint": "/admin/export",
+    "required_role": "admin",
+    "enabled": true
+  },
+  {
+    "endpoint": "/admin/policies",
+    "required_role": "admin",
+    "enabled": true
+  }
+]

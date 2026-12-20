@@ -1,0 +1,10 @@
+[
+  {
+    "id": "NIKO-FAKE-2026-0001",
+    "package": "vulnerable-lib",
+    "vulnerable_versions": ["1.0.0", "1.0.1", "1.1.0"],
+    "fixed_version": "1.2.1",
+    "severity": "critical",
+    "summary": "Simulated remote code execution flaw in vulnerable-lib prior to 1.2.1 (synthetic hackathon advisory)."
+  }
+]
