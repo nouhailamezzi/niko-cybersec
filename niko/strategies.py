@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from niko.config import ADVISORIES_PATH, POLICY_BASELINE_PATH, ensure_within_dir
-from niko.shop.db import fetch_policies, insert_order, replace_policies
+from niko.shop.db import fetch_policies, insert_orders, replace_policies
 from niko.shop.seed import SandboxLayout, load_policy_baseline
 
 
@@ -74,12 +74,13 @@ def _replay_journal(journal_path: Path, db_path: Path, drop_last_confirmed: int 
         drop_set = set(confirmed_indices[-drop_last_confirmed:])
         entries = [item for idx, item in enumerate(entries) if idx not in drop_set]
 
-    replayed = 0
-    for item in entries:
-        if item.get("op") == "upsert_order" and isinstance(item.get("order"), dict):
-            insert_order(db_path, item["order"])
-            replayed += 1
-    return replayed
+    orders_to_replay = [
+        item["order"]
+        for item in entries
+        if item.get("op") == "upsert_order" and isinstance(item.get("order"), dict)
+    ]
+    insert_orders(db_path, orders_to_replay)
+    return len(orders_to_replay)
 
 
 def _disable_policy(db_path: Path, endpoint: str) -> bool:

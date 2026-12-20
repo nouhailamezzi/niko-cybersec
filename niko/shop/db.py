@@ -60,19 +60,30 @@ def fetch_order(db_path: Path, order_id: str) -> dict[str, Any] | None:
 
 
 def insert_order(db_path: Path, order: dict[str, Any]) -> None:
+    insert_orders(db_path, [order])
+
+
+def insert_orders(db_path: Path, orders: list[dict[str, Any]]) -> None:
+    """Insert or replace multiple orders in a single SQLite transaction."""
+    if not orders:
+        return
+    rows = [
+        (
+            str(order["id"]),
+            str(order["customer"]),
+            round(float(order["amount"]), 2),
+            str(order["status"]),
+            str(order["created_at"]),
+        )
+        for order in orders
+    ]
     with connect_db(db_path) as conn:
-        conn.execute(
+        conn.executemany(
             """
             INSERT OR REPLACE INTO orders (id, customer, amount, status, created_at)
             VALUES (?, ?, ?, ?, ?)
             """,
-            (
-                str(order["id"]),
-                str(order["customer"]),
-                round(float(order["amount"]), 2),
-                str(order["status"]),
-                str(order["created_at"]),
-            ),
+            rows,
         )
         conn.commit()
 

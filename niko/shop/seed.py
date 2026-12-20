@@ -16,7 +16,7 @@ from niko.config import (
     get_hmac_key,
 )
 from niko.integrity import write_manifest
-from niko.shop.db import init_db, insert_order, replace_policies
+from niko.shop.db import init_db, insert_orders, replace_policies
 
 NUM_CONFIRMED_ORDERS = 120
 OLD_SNAPSHOT_CUTOFF = 105
@@ -133,8 +133,7 @@ def _populate_db(db_path: Path, orders: list[dict[str, Any]], policies: list[dic
     if db_path.exists():
         db_path.unlink()
     init_db(db_path)
-    for order in orders:
-        insert_order(db_path, order)
+    insert_orders(db_path, orders)
     replace_policies(db_path, policies)
 
 
