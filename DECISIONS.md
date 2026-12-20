@@ -1,0 +1,28 @@
+# Implementation Decisions
+
+This file records minimal, SPEC-compliant choices made autonomously by the backend agent.
+
+1. **HMAC manifest format & signing**:
+   - Each confirmed order is signed using HMAC-SHA256 over a canonical JSON payload (`id`, `customer`, `amount`, `status`, `created_at`) with `sort_keys=True` and `separators=(",", ":")`.
+   - The trusted manifest file (`sandbox/trusted/manifest.json`) also stores a top-level `manifest_hmac` computed over the canonical JSON of the sorted order entries so `manifest_available` can verify both readability and integrity of the manifest itself.
+   - `NIKO_HMAC_KEY` env var provides the signing key. For local demo runs when unset, a deterministic demo key (`niko-local-demo-hmac-key-do-not-use-in-prod`) is used with a clear non-production label; tests always pass an explicit key.
+
+2. **Manifest missing behavior**:
+   - In `c_manifest_missing`, `sandbox/trusted/manifest.json` is omitted/deleted before checking strategy C.
+   - `manifest_available` returns `status="error"` (missing evidence).
+   - `transactions_intact` also cannot verify orders against the missing manifest, so it returns `status="error"` as well.
+   - Decision engine maps any `"error"` status to `UNCERTAIN`, and `metrics.orders_expected` is `0` (unknown) when the manifest is unavailable.
+
+3. **Data loss window (`data_loss_seconds`)**:
+   - Computed from the timestamps of missing confirmed orders compared to the latest confirmed order timestamp in the trusted manifest (`max_expected_ts - max_present_ts`, clamped to `>= 0`). When all confirmed orders are present, `data_loss_seconds` is `0`.
+   - When the manifest is unavailable, `data_loss_seconds` is `0` and `rpo_met` returns `status="error"` because the data-loss window cannot be evaluated without the trusted manifest.
+
+4. **Service health check execution**:
+   - Checks boot the FastAPI mini-shop app bound to the strategy's isolated sandbox directory (`db_path`, `lockfile_path`, `incompatible_patch` flag) and call `GET /health` using `fastapi.testclient.TestClient` (in-process ASGI over HTTPX, zero external network ports, fast and deterministic on Windows/Linux).
+   - If the lockfile/app state triggers a startup or patch incompatibility error (as in `c_incompatible_patch`), `/health` returns `503` (or app fails to initialize), causing `service_health` to return `status="fail"`.
+
+5. **Schema validation (`format: "date-time"`)**:
+   - Uses `jsonschema.Draft202012Validator` with `FormatChecker` enabled so `generated_at` is validated as an RFC 3339 date-time string when format dependencies are present; fallback regex validation is also verified in unit tests.
+
+6. **Strategy C journal replay base snapshot**:
+   - Strategy C restores from the `old` snapshot (same starting point as B) and replays the transaction journal (`sandbox/backups/journal.jsonl`) to recover all 120 confirmed orders, then applies the lockfile patch (`1.2.1`) and restores baseline policies (`data/policy_baseline.json`). This demonstrates real journal replay rather than simply copying the latest snapshot.

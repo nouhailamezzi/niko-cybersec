@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://niko-cybersec.local/schema/report.schema.json",
+  "title": "NIKO CyberSec Recovery Decision Report",
+  "description": "Frozen report contract for reports/latest.json produced by niko.cli.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario",
+    "generated_at",
+    "rto_seconds",
+    "rpo_seconds",
+    "strategies",
+    "recommended",
+    "human_approval_required"
+  ],
+  "properties": {
+    "scenario": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Scenario name executed to produce this report."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC ISO-8601 timestamp when the report was generated."
+    },
+    "rto_seconds": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Recovery Time Objective threshold in seconds."
+    },
+    "rpo_seconds": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Recovery Point Objective threshold in seconds."
+    },
+    "strategies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/strategy"
+      }
+    },
+    "recommended": {
+      "type": ["string", "null"],
+      "description": "ID of the fastest GO strategy, or null if no strategy is GO."
+    },
+    "human_approval_required": {
+      "type": "boolean",
+      "const": true,
+      "description": "Always true: GO only means configured checks passed; a human decides."
+    }
+  },
+  "$defs": {
+    "decision": {
+      "type": "string",
+      "enum": ["GO", "NO-GO", "RESTRICTED", "UNCERTAIN"]
+    },
+    "checkId": {
+      "type": "string",
+      "enum": [
+        "service_health",
+        "patch_present",
+        "transactions_intact",
+        "policies_conformant",
+        "manifest_available",
+        "rto_met",
+        "rpo_met"
+      ]
+    },
+    "checkStatus": {
+      "type": "string",
+      "enum": ["pass", "fail", "error"]
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "critical", "status", "detail", "evidence"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/checkId"
+        },
+        "critical": {
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/checkStatus"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orders_expected", "orders_lost", "data_loss_seconds"],
+      "properties": {
+        "orders_expected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "orders_lost": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "data_loss_seconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "strategy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "duration_seconds",
+        "checks",
+        "metrics",
+        "decision",
+        "reasons"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "duration_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "metrics": {
+          "$ref": "#/$defs/metrics"
+        },
+        "decision": {
+          "$ref": "#/$defs/decision"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
