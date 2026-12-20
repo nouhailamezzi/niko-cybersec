@@ -1,33 +1,35 @@
-# Dashboard handoff
+# Dashboard Handoff
 
-## Install and run
+## Windows setup and run
 
-```powershell
-python -m pip install -r dashboard/requirements.txt
-streamlit run dashboard/app.py
-```
-
-The dashboard uses `reports/latest.json` when it is readable and minimally valid. Otherwise it loads `fixtures/default.json`. Run the backend in the project root first to populate a measured report:
+From the project root in PowerShell:
 
 ```powershell
-python -m niko.cli run --scenario default --out reports/latest.json
+powershell -ExecutionPolicy Bypass -File .\run_demo.ps1
+.\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
 ```
 
-## Done
+The setup script creates `.venv` if needed, installs both dependency lists, runs the test suite, and finishes with the default scenario in slow demo mode. Start Streamlit in a second terminal after setup.
 
-- Streamlit dashboard with scenario runner, strategy decisions, check tables, duration chart, loss metrics, dependency graph, explanations, and saved human decision.
-- Fixtures for default outcomes, missing manifest uncertainty, and non-critical RTO restriction.
-- Offline template explanation and optional Gemini explanation with disk cache.
-- README, timed demo script, Devpost copy, and submission checklist.
+The dashboard loads `reports/latest.json` when it is readable and minimally valid; otherwise it falls back to `fixtures/default.json`. **Run scenario** invokes the local CLI with `sys.executable` and the project root as the working directory. **Slow demo mode** passes `--slow`; reports identify its added delays with `timing_mode: "simulated_delay"`.
 
-## Simplifications and integration gaps
+## Implemented
 
-- No backend repository was available in this workspace; the pasted clone URL was the literal placeholder `PASTE_REPO_URL_HERE`. The CLI integration and backend scenarios could not be exercised.
-- Fixture timings and metrics are illustrative sample data and are labeled as such in the README.
-- Report loading checks the required shape used by the dashboard but cannot validate against the unavailable backend JSON schema.
-- Gemini was not called because no API key was configured. Its fallback path was tested.
+- Scenario picker connected to all six backend scenarios.
+- Strategy decisions and check evidence, duration chart with visible RTO line, and recovery dependency graph.
+- Slow-mode checkbox and explicit simulated-delay label.
+- Human approval choice saved locally to `reports/approvals.json`.
+- Evidence-constrained optional Gemini explanation with template fallback and a disk cache under ignored `dashboard/.cache/`.
+- AppTest coverage for six actual dashboard-to-CLI scenario runs.
 
-## Verification
+## Verification and limits
 
-- `python -m pytest dashboard/tests -q`: 4 passed.
-- `python -m streamlit run dashboard/app.py --server.headless true --server.port 8765`: Streamlit started successfully on port 8765; process was then stopped.
+The latest complete command was:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run_demo.ps1
+```
+
+It completed with **45 passed in 79.66s** and the default slow CLI report had A `NO-GO`, B `NO-GO`, and C `GO`. The six dashboard AppTests verified the expected C decisions, including `UNCERTAIN` for `c_manifest_missing`.
+
+Gemini's default model is `gemini-3.5-flash-lite`, verified against Google's model and pricing documentation on 2026-12-20. Tests mock success, no key, quota, and network outcomes; no live Gemini request was made. Model access and quotas may change. The app is a local MVP: the incident is simulated within the sandbox, while recovery operations and checks run for real on sandbox files.

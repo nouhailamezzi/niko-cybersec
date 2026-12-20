@@ -5,7 +5,7 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 1. **HMAC manifest format & signing**:
    - Each confirmed order is signed using HMAC-SHA256 over a canonical JSON payload (`id`, `customer`, `amount`, `status`, `created_at`) with `sort_keys=True` and `separators=(",", ":")`.
    - The trusted manifest file (`sandbox/trusted/manifest.json`) also stores a top-level `manifest_hmac` computed over the canonical JSON of the sorted order entries so `manifest_available` can verify both readability and integrity of the manifest itself.
-   - `NIKO_HMAC_KEY` env var provides the signing key. For local demo runs when unset, a deterministic demo key (`niko-local-demo-hmac-key-do-not-use-in-prod`) is used with a clear non-production label; tests always pass an explicit key.
+   - `NIKO_HMAC_KEY` env var provides the signing key. When unset, local demo runs use the deterministic fallback (`niko-local-demo-hmac-key-do-not-use-in-prod`). This fixed value is intentionally public and demo-only, not a real secret, and must not be used in production; tests pass explicit keys.
 
 2. **Manifest missing behavior**:
    - In `c_manifest_missing`, `sandbox/trusted/manifest.json` is omitted/deleted before checking strategy C.
@@ -26,3 +26,6 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 
 6. **Strategy C journal replay base snapshot**:
    - Strategy C restores from the `old` snapshot (same starting point as B) and replays the transaction journal (`sandbox/backups/journal.jsonl`) to recover all 120 confirmed orders, then applies the lockfile patch (`1.2.1`) and restores baseline policies (`data/policy_baseline.json`). This demonstrates real journal replay rather than simply copying the latest snapshot.
+
+7. **Optional Gemini model**:
+   - The explainer defaults to `gemini-3.5-flash-lite`, with `GEMINI_MODEL` as an override. Google's official [model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) lists this stable model, and its [pricing documentation](https://ai.google.dev/gemini-api/docs/pricing) lists standard input and output as free-tier. Verified 2026-12-20; availability and terms can change. No API key is stored in the repository.

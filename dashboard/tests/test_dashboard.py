@@ -41,6 +41,16 @@ def _mock_genai(monkeypatch, generate_content):
 
     monkeypatch.setattr(google, "genai", SimpleNamespace(Client=FakeClient), raising=False)
 
+def _mock_api_key_environment(monkeypatch, explainer):
+    original_getenv = explainer.os.getenv
+
+    def getenv(name, default=None):
+        if name == "GEMINI_API_KEY":
+            return "present"
+        return original_getenv(name, default)
+
+    monkeypatch.setattr(explainer.os, "getenv", getenv)
+
 
 def test_gemini_success_uses_default_model_and_disk_cache(monkeypatch, tmp_path):
     import explainer
@@ -52,8 +62,8 @@ def test_gemini_success_uses_default_model_and_disk_cache(monkeypatch, tmp_path)
         return SimpleNamespace(text="The decision is NO-GO because patch_present failed.")
 
     monkeypatch.setattr(explainer, "CACHE", tmp_path)
-    monkeypatch.setenv("GEMINI_API_KEY", "test-placeholder")
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    _mock_api_key_environment(monkeypatch, explainer)
     _mock_genai(monkeypatch, generate_content)
 
     strategy = json.loads((ROOT / "fixtures" / "default.json").read_text())["strategies"][0]
@@ -65,9 +75,31 @@ def test_gemini_success_uses_default_model_and_disk_cache(monkeypatch, tmp_path)
     assert "Never invent or infer facts" in calls[0][1]
     cache_files = list(tmp_path.glob("*.json"))
     assert len(cache_files) == 1
-    assert "test-placeholder" not in cache_files[0].read_text(encoding="utf-8")
+    assert json.loads(cache_files[0].read_text(encoding="utf-8")) == {
+        "text": text,
+        "source": "gemini",
+    }
     assert explain(strategy) == (text, "gemini")
     assert len(calls) == 1
+
+
+def test_gemini_model_environment_override(monkeypatch, tmp_path):
+    import explainer
+
+    calls = []
+
+    def generate_content(*, model, contents):
+        calls.append(model)
+        return SimpleNamespace(text="The decision is NO-GO because patch_present failed.")
+
+    monkeypatch.setattr(explainer, "CACHE", tmp_path)
+    monkeypatch.setenv("GEMINI_MODEL", "custom-test-model")
+    _mock_api_key_environment(monkeypatch, explainer)
+    _mock_genai(monkeypatch, generate_content)
+    strategy = json.loads((ROOT / "fixtures" / "default.json").read_text())["strategies"][0]
+
+    assert explain(strategy)[1] == "gemini"
+    assert calls == ["custom-test-model"]
 
 
 @pytest.mark.parametrize("failure", [RuntimeError("quota exceeded"), ConnectionError("network down")])
@@ -78,7 +110,7 @@ def test_gemini_errors_fall_back_without_raising(monkeypatch, tmp_path, failure)
         raise failure
 
     monkeypatch.setattr(explainer, "CACHE", tmp_path)
-    monkeypatch.setenv("GEMINI_API_KEY", "test-placeholder")
+    _mock_api_key_environment(monkeypatch, explainer)
     _mock_genai(monkeypatch, generate_content)
     strategy = json.loads((ROOT / "fixtures" / "default.json").read_text())["strategies"][0]
 
@@ -123,6 +155,7 @@ def test_slow_duration_chart_keeps_rto_line_in_view():
 
 def test_slow_demo_runs_project_cli_and_dependency_graph(monkeypatch):
     calls = []
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 
     def fake_run(command, **kwargs):
         calls.append((command, kwargs))
@@ -157,7 +190,8 @@ def test_slow_demo_runs_project_cli_and_dependency_graph(monkeypatch):
         ("c_manifest_missing", "UNCERTAIN"),
     ],
 )
-def test_scenario_runs_through_dashboard_and_real_cli(scenario, expected_c):
+def test_scenario_runs_through_dashboard_and_real_cli(scenario, expected_c, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
     test_app.selectbox[0].select(scenario).run(timeout=30)
     next(button for button in test_app.button if button.label == "Run scenario").click().run(timeout=30)
