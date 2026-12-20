@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from streamlit.testing.v1 import AppTest
+
 from niko.runbook import generate_runbook
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -106,3 +108,13 @@ def test_markdown_table_cells_escape_pipes_and_line_breaks() -> None:
 
     assert "demo \\| shop continued" in markdown
     assert "first \\| reason second line" in markdown
+
+
+def test_dashboard_exposes_recovery_runbook_download() -> None:
+    app = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=30)
+    app.run()
+
+    assert not app.exception
+    download_labels = [button.label for button in app.get("download_button")]
+    assert "Download decision report" in download_labels
+    assert "Download recovery runbook" in download_labels
