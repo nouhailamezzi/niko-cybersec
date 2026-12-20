@@ -81,3 +81,6 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 
 19. **CI trigger scope**:
    - The complete suite takes over two minutes in the current Windows environment, while the repository's demo runner and local setup are Windows-oriented. To avoid a full run on every branch push, CI runs automatically for pull requests targeting `main` and remains available through `workflow_dispatch`.
+
+20. **Test-suite runtime**:
+   - No test-run optimization was applied. End-to-end tests independently seed and mutate sandbox state; the dashboard scenario tests invoke the real CLI and write a shared report path, while the comparison test separately executes all six scenarios. Reusing sandbox state or parallelizing these tests risks state leakage and races; removing repeated real runs would weaken the requested integration coverage.
