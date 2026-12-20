@@ -51,4 +51,6 @@ Optional report sections remain optional in the schema so older reports continue
 
 The scenarios are `default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, and `c_manifest_missing`. The default outcomes are A `NO-GO`, B `NO-GO`, and C `GO`. In `c_manifest_missing`, C is `UNCERTAIN` because trusted evidence is unavailable. The demo models one mini-shop and does not connect to production infrastructure.
 
+See [GROUND_TRUTH.md](docs/GROUND_TRUTH.md) for the explicit safe/unsafe labels used by the comparison and the limits of that small experiment.
+
 `NIKO_HMAC_KEY` may be set locally. When unset, the deterministic demo-only fallback documented in [DECISIONS.md](DECISIONS.md) is used; it is not a production secret. Never commit an API key.
