@@ -3,27 +3,29 @@
 **Tracks:** AI, Agentic Systems, Cybersecurity, Dev Tools
 
 ## Inspiration
-After an incident, “the service is up” is not enough. A recovery can restore vulnerable software, lose confirmed transactions, or leave access controls weakened. We wanted a compact way to make those risks visible before cutover.
+
+After an incident, “the service is up” is not enough. Recovery can bring back vulnerable software, lose confirmed transactions, or leave access controls weakened. NIKO makes several kinds of recovery evidence visible before a human decides whether to proceed.
 
 ## What it does
-NIKO compares recovery strategies against health, patch, transaction integrity, policy, manifest, RTO, and RPO checks. It produces deterministic GO, NO-GO, RESTRICTED, or UNCERTAIN decisions. The dashboard presents evidence and requires a human approval decision. Optional Gemini explanations summarize the report; an offline template works when Gemini is unavailable.
+
+NIKO runs three deterministic recovery strategies in an isolated local sandbox and evaluates service health, patch status, transaction integrity, access policies, a trusted manifest, and recovery objectives. It reports `GO`, `NO-GO`, `RESTRICTED`, or `UNCERTAIN`; missing evidence is not treated as a pass.
+
+The dashboard compares NIKO with a health-only baseline, lets the viewer inspect seeded restore points and tested package-version options, and visualizes modeled failure propagation. Additional report sections describe a CycloneDX inventory, derived business-service continuity, dependency drift, and informational authorization tests. A human approval requires a justification and is recorded with the report digest and time. The dashboard can export a Markdown decision report.
+
+Optional Gemini explanations are constrained to evidence in the report and cannot change the deterministic decision. When no key is configured or a request fails, an offline template is used.
 
 ## How we built it
-The local Python backend runs recovery strategies against isolated SQLite and lockfile copies in the project sandbox. It restores snapshots, replays a transaction journal, patches the lockfile using synthetic advisory data, restores baseline access policies, and verifies confirmed orders against a trusted HMAC manifest. The Streamlit dashboard invokes the backend CLI and displays its report.
+
+The Python backend runs against isolated SQLite databases, manifests, policies, and lockfile copies under the local project sandbox. It restores snapshots, replays a transaction journal, patches the lockfile using synthetic advisory data, restores baseline access policies, and verifies confirmed orders against a trusted HMAC manifest. The Streamlit dashboard invokes the backend CLI and displays its report.
 
 ## What is real and what is simulated
-The incident itself is simulated: the incident runner replaces only the live database file inside the local sandbox with corruption bytes. No malware runs and no external or customer system is accessed. Recovery operations and checks execute for real on local sandbox files: database snapshots are restored, journal entries are replayed, the lockfile is patched, baseline policies are restored, confirmed orders are checked against the trusted manifest, and health and other checks run.
 
-Reported strategy durations are measured wall-clock time. Slow mode adds clearly labeled demo delays; those waits are not benchmarks. Decisions are deterministic, and a human remains responsible for the final choice.
+The incident is simulated: only the live database file inside the local sandbox is replaced with corruption bytes. No malware runs and no external or customer system is accessed. Recovery operations and checks execute for real on sandbox files: database snapshots are restored, journal entries are replayed, the lockfile is patched, baseline policies are restored, confirmed orders are checked against the trusted manifest, and health and other configured checks run.
 
-## Challenges
-The central challenge is representing missing evidence honestly. An unavailable manifest must be UNCERTAIN rather than silently treated as a pass. Another challenge is keeping generated explanations constrained to existing evidence and preventing them from changing deterministic decisions.
+The scenarios, faults, restore-point ages, advisory examples, and sample npm inventory are demo data. The npm sample is analyzed but not installed. Reported strategy durations are measured wall-clock time; slow mode adds clearly labeled demo waits. Those waits are not performance benchmarks. A human remains responsible for the recovery decision.
 
-## What we learned
-Recovery readiness spans several kinds of evidence. A health check alone cannot establish transaction integrity or policy correctness. Missing evidence should stay UNCERTAIN instead of being treated as a pass. A clear human decision point makes the system's limits easier to understand.
+## Scenarios and limits
 
-## What is next
-Extend the local MVP with additional recovery scenarios and ecosystems, while keeping the deterministic checks, report contract, and human approval boundary explicit.
+The default results are A `NO-GO`, B `NO-GO`, and C `GO`. The injected C failures for an incompatible patch, vulnerable restore, missing transactions, or disabled policy produce `NO-GO`; missing trusted manifest evidence produces `UNCERTAIN`. The comparison's health-only baseline is intentionally limited to whether service health passes.
 
-## Limitations
-This MVP demonstrates one mini-shop ecosystem and one simulated incident, all locally in a sandbox. GO means only that the configured checks passed; it is not a guarantee of safe recovery or a substitute for human review.
+This is a local MVP with one mini-shop ecosystem and a simulated incident. A `GO` result only means the configured checks passed; it is not a guarantee of safe recovery or a substitute for human review.

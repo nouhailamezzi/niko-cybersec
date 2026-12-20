@@ -1,42 +1,54 @@
 # NIKO CyberSec Recovery Readiness
 
-NIKO demonstrates why a service being up does not mean it is safe to recover. It evaluates patch status, confirmed-order integrity, access policy, and recovery objectives before presenting a GO, NO-GO, RESTRICTED, or UNCERTAIN result. A human makes the final decision.
-
-## Architecture
-
-```mermaid
-flowchart LR
-  A[Simulated incident] --> B[Recovery strategies]
-  B --> C[Health and security checks]
-  B --> D[Trusted order manifest]
-  B --> E[Baseline access policies]
-  C --> F[JSON report]
-  D --> F
-  E --> F
-  F --> G[Streamlit dashboard]
-  G --> H[Human approval]
-```
+NIKO is a local recovery-readiness demo. It runs recovery strategies in a sandbox, checks evidence beyond service health, and reports deterministic `GO`, `NO-GO`, `RESTRICTED`, or `UNCERTAIN` results. A human makes the final decision.
 
 ## Run locally on Windows
 
-Python 3.11 or newer is required. From the repository root in PowerShell, run the setup, tests, and slow default demo:
+Python 3.11 or newer is required. From the repository root in PowerShell, create the virtual environment if needed, install backend and dashboard dependencies, run the tests, and run the slow default scenario:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run_demo.ps1
 ```
 
-The script creates `.venv` if needed, installs both dependency lists, runs the full test suite, and runs the default scenario with demo delays. To start the dashboard after setup, use:
+To run a scenario directly or list available scenarios:
+
+```powershell
+.\.venv\Scripts\python.exe -m niko.cli list-scenarios
+.\.venv\Scripts\python.exe -m niko.cli run --scenario default --out reports/latest.json
+.\.venv\Scripts\python.exe -m niko.cli run --scenario default --out reports/latest.json --slow
+```
+
+Start the dashboard from the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
 ```
 
-The dashboard's **Run scenario** button invokes the local backend CLI. Its optional **Slow demo mode** adds roughly 3, 12, and 25 seconds to strategies A, B, and C respectively. Without it, each strategy duration is measured without added sleeps. Gemini explanations are optional; they use `GEMINI_API_KEY` and optionally `GEMINI_MODEL`. The deterministic template works offline.
+The dashboard's **Run scenario** button invokes the local CLI with the project's Python interpreter and root directory. **Slow demo mode** passes `--slow`, adding about 3, 12, and 25 seconds to strategies A, B, and C. Without it, there are no added sleeps. Slow-mode durations include these simulated waits as well as the real local work.
 
 ## What is real and what is simulated
 
-The incident is simulated: the incident runner corrupts only the live database file inside the local `sandbox/`; it does not run malware or touch an external system. Recovery steps run locally for real against sandbox files: SQLite snapshots are restored, the JSONL transaction journal is replayed, the lockfile is patched using the project's synthetic advisory data, and access policies are restored and checked. Confirmed orders are checked against the trusted HMAC manifest, and health and other checks are actually executed. Strategy durations are measured; slow-mode waits are explicitly labeled as simulated delays in the report.
+The incident is simulated: only the live database file inside the local `sandbox/` is replaced with corruption bytes. No malware runs and no external or customer system is accessed. Recovery operations execute for real on local sandbox copies: snapshots are restored, the JSONL transaction journal is replayed, lockfiles are patched using the project's synthetic advisory data, and access policies are restored. Health, transaction-integrity, manifest, and other configured checks are executed against those copies.
+
+The application and its demo data are local. Advisory examples, restore-point ages, injected faults, and the sample npm inventory are synthetic; the npm sample is analyzed, not installed. Strategy decisions are deterministic. `GO` means only that configured checks passed, not that a real production recovery is safe.
+
+## Dashboard and report
+
+The dashboard includes:
+
+- A comparison of the health-check-only baseline with NIKO across the six scenarios.
+- A restore-point selector for inspecting each seeded point and its checks; the algorithm selects the newest eligible clean point.
+- A version advisor that tests roll-forward and downgrade options in isolated sandbox copies.
+- A CycloneDX 1.5 inventory for the pinned Python and sample npm dependencies, matched against synthetic advisories.
+- An impact graph with local failure simulation, plus derived business-service continuity.
+- AST-based dependency drift and informational authorization-test results.
+- A required human approval justification, saved with the report hash and timestamp, and a Markdown report download.
+- An optional evidence-constrained Gemini explanation. Without a configured `GEMINI_API_KEY`, or when the service is unavailable, the deterministic template is used.
+
+Optional report sections remain optional in the schema so older reports continue to validate. See [SPEC_V2.md](SPEC_V2.md) for the shapes.
 
 ## Scenarios and limits
 
-The backend scenarios are `default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, and `c_manifest_missing`. The default outcomes are A NO-GO, B NO-GO, and C GO; a missing trusted manifest makes C UNCERTAIN. This MVP covers one simulated incident and one mini-shop ecosystem. GO means only that configured checks passed; a human must decide whether to proceed.
+The scenarios are `default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, and `c_manifest_missing`. The default outcomes are A `NO-GO`, B `NO-GO`, and C `GO`. In `c_manifest_missing`, C is `UNCERTAIN` because trusted evidence is unavailable. The demo models one mini-shop and does not connect to production infrastructure.
+
+`NIKO_HMAC_KEY` may be set locally. When unset, the deterministic demo-only fallback documented in [DECISIONS.md](DECISIONS.md) is used; it is not a production secret. Never commit an API key.
