@@ -21,6 +21,7 @@ from niko.config import (
 )
 from niko.decision import choose_recommended_strategy, evaluate_strategy_decision
 from niko.incident import simulate_ransomware_incident
+from niko.impact import build_impact
 from niko.restore_points import build_restore_points
 from niko.sbom import build_sbom
 from niko.schema_validation import validate_report
@@ -105,6 +106,7 @@ def run_scenario(
 
     strategy_reports: list[dict[str, Any]] = []
     version_advisor_execution = None
+    impact_checks: list[dict[str, Any]] | None = None
     for strategy_id in ("A", "B", "C"):
         executor = STRATEGY_EXECUTORS[strategy_id]
         faults = spec.strategy_faults.get(strategy_id)
@@ -126,6 +128,8 @@ def run_scenario(
             policy_baseline_path=policy_baseline_path,
         )
         decision, reasons = evaluate_strategy_decision(checks)
+        if strategy_id == "C":
+            impact_checks = checks
         strategy_reports.append(
             {
                 "id": execution.id,
@@ -140,6 +144,8 @@ def run_scenario(
 
     if version_advisor_execution is None:
         raise RuntimeError("Strategy C did not execute for version analysis")
+    if impact_checks is None:
+        raise RuntimeError("Strategy C did not execute for impact analysis")
 
     report: dict[str, Any] = {
         "scenario": spec.name,
@@ -162,6 +168,7 @@ def run_scenario(
             layout.snapshot_latest_lockfile,
             advisories_path=advisories_path,
         ),
+        "impact": build_impact(impact_checks),
         "strategies": strategy_reports,
         "recommended": choose_recommended_strategy(strategy_reports),
         "human_approval_required": True,

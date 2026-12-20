@@ -49,6 +49,9 @@
     "sbom": {
       "$ref": "#/$defs/sbom"
     },
+    "impact": {
+      "$ref": "#/$defs/impact"
+    },
     "strategies": {
       "type": "array",
       "minItems": 1,
@@ -67,6 +70,51 @@
     }
   },
   "$defs": {
+    "impactNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "label", "status"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {
+          "type": "string",
+          "enum": ["service", "database", "dependency", "policy", "business_activity"]
+        },
+        "label": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "enum": ["pass", "fail", "error"]}
+      }
+    },
+    "impactEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "type"],
+      "properties": {
+        "from": {"type": "string", "minLength": 1},
+        "to": {"type": "string", "minLength": 1},
+        "type": {"type": "string", "enum": ["requires", "serves", "authorizes"]}
+      }
+    },
+    "impactFailure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["failed", "affected", "business_impact"],
+      "properties": {
+        "failed": {"type": "string", "minLength": 1},
+        "affected": {"type": "array", "items": {"type": "string"}},
+        "business_impact": {"type": "string", "minLength": 1}
+      }
+    },
+    "impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes", "edges", "failures", "spof"],
+      "properties": {
+        "nodes": {"type": "array", "items": {"$ref": "#/$defs/impactNode"}},
+        "edges": {"type": "array", "items": {"$ref": "#/$defs/impactEdge"}},
+        "failures": {"type": "array", "items": {"$ref": "#/$defs/impactFailure"}},
+        "spof": {"type": "array", "items": {"type": "string"}}
+      }
+    },
     "sbomComponent": {
       "type": "object",
       "additionalProperties": false,

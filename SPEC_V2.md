@@ -68,13 +68,35 @@ Every section below is optional so reports written before these features remain 
     }
   },
   "impact": {
-    "nodes": [],
-    "edges": [],
+    "nodes": [
+      {
+        "id": "policy_orders",
+        "type": "policy",
+        "label": "Access policy /orders",
+        "status": "pass"
+      },
+      {
+        "id": "activity_catalog",
+        "type": "business_activity",
+        "label": "Catalog",
+        "status": "pass"
+      },
+      {
+        "id": "activity_checkout",
+        "type": "business_activity",
+        "label": "Checkout",
+        "status": "pass"
+      }
+    ],
+    "edges": [
+      {"from": "policy_orders", "to": "activity_catalog", "type": "authorizes"},
+      {"from": "policy_orders", "to": "activity_checkout", "type": "authorizes"}
+    ],
     "failures": [
       {
-        "failed": "database",
-        "affected": ["checkout"],
-        "business_impact": "Checkout is unavailable."
+        "failed": "policy_orders",
+        "affected": ["activity_catalog", "activity_checkout"],
+        "business_impact": "Catalog, Checkout depend on Access policy /orders."
       }
     ],
     "spof": []

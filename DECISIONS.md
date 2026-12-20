@@ -46,3 +46,8 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
    - The PyPI lockfile has 10 pinned demo packages, including two synthetic vulnerable pins. The sample npm lockfile has five package entries, including two more synthetic vulnerable pins; none are fetched or installed.
    - `sbom.components` is the report-friendly annotated inventory. `sbom.cyclonedx` contains a CycloneDX 1.5 BOM with the same components and NIKO analysis carried as CycloneDX properties.
    - `patch_present` evaluates PyPI advisories against the requirements lockfile only; npm advisories are matched by the SBOM generator against the sample npm lockfile.
+
+12. **Impact graph model**:
+   - Directed edges point from prerequisites to dependents. Graph statuses reflect strategy C's existing health, integrity, patch, and policy checks; the graph adds no decision inputs.
+   - Business activities are catalog and checkout (both governed by `/orders`) and admin export (governed by `/admin/export`). One aggregate node represents the pinned Python runtime dependencies; the sample npm inventory is not modeled as an installed runtime dependency.
+   - `failures` lists each modeled node's downstream reachability. A SPOF is a non-activity node that can reach all three activities.
