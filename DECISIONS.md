@@ -51,3 +51,7 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
    - Directed edges point from prerequisites to dependents. Graph statuses reflect strategy C's existing health, integrity, patch, and policy checks; the graph adds no decision inputs.
    - Business activities are catalog and checkout (both governed by `/orders`) and admin export (governed by `/admin/export`). One aggregate node represents the pinned Python runtime dependencies; the sample npm inventory is not modeled as an installed runtime dependency.
    - `failures` lists each modeled node's downstream reachability. A SPOF is a non-activity node that can reach all three activities.
+
+13. **Dashboard view behavior**:
+   - A generated `reports/comparison.json` takes precedence; when absent, the dashboard displays the checked-in comparison fixture. If both are missing, the comparison view is hidden.
+   - The restore-point selector is for inspecting each seeded point and its checks; it does not alter the algorithmically selected point or a recovery decision.

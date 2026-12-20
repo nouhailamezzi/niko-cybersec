@@ -131,11 +131,12 @@ def build_impact(checks_list: list[dict[str, Any]]) -> dict[str, Any]:
         if failed in activity_ids:
             impacted_activities.append(failed)
         activity_labels = [labels[activity_id] for activity_id in impacted_activities]
-        impact_text = (
-            f"{', '.join(activity_labels)} depend on {labels[failed]}."
-            if activity_labels
-            else f"No mapped business activity depends on {labels[failed]}."
-        )
+        if activity_labels:
+            activity_names = " and ".join(activity_labels)
+            verb = "is" if len(activity_labels) == 1 else "are"
+            impact_text = f"{activity_names} {verb} affected if {labels[failed]} fails."
+        else:
+            impact_text = f"No mapped business activity depends on {labels[failed]}."
         failures.append(
             {
                 "failed": failed,

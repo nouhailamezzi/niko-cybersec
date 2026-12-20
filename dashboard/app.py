@@ -53,11 +53,235 @@ def build_duration_chart(report, strategies):
     chart.update_yaxes(range=[0, max(1, duration_max, rto_seconds) * 1.12])
     return chart
 
+def load_comparison(path=None):
+    path = Path(path) if path else REPORTS / "comparison.json"
+    if not path.exists():
+        return None
+    comparison = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(comparison, dict) or not isinstance(comparison.get("scenarios"), list):
+        raise ValueError("comparison must include a scenarios list")
+    if not isinstance(comparison.get("totals"), dict):
+        raise ValueError("comparison must include totals")
+    return comparison
+
+def render_comparison(comparison):
+    st.subheader("Health check only vs NIKO")
+    rows = [
+        {
+            "Scenario": scenario.get("scenario"),
+            "Strategy": strategy.get("id"),
+            "Health check only": strategy.get("baseline"),
+            "NIKO": strategy.get("niko"),
+            "Ground truth safe": strategy.get("ground_truth_safe"),
+            "Decisions differ": strategy.get("differs"),
+        }
+        for scenario in comparison["scenarios"]
+        for strategy in scenario.get("strategies", [])
+    ]
+    if rows:
+        st.dataframe(rows, use_container_width=True, hide_index=True)
+    totals = comparison["totals"]
+    total_cols = st.columns(6)
+    total_labels = (
+        ("baseline_wrong", "Health-check wrong"),
+        ("niko_wrong", "NIKO wrong"),
+        ("false_blocks", "False blocks"),
+        ("unsafe_approved_by_baseline", "Unsafe approvals"),
+        ("blocked_by_niko", "Blocked by NIKO"),
+        ("uncertain", "Uncertain"),
+    )
+    for col, (key, label) in zip(total_cols, total_labels):
+        col.metric(label, totals.get(key, "—"))
+
+def render_restore_points(restore_points):
+    items = restore_points.get("items")
+    if not isinstance(items, list):
+        return
+    valid_items = [item for item in items if isinstance(item, dict) and item.get("id")]
+    if not valid_items:
+        return
+    st.subheader("Restore points")
+    st.caption(
+        f"Retention window: {restore_points.get('retention_minutes', '—')} minutes · "
+        f"Selected: {restore_points.get('selected_id') or 'none'}"
+    )
+    st.dataframe(
+        [
+            {
+                "Restore point": item.get("id"),
+                "Age (minutes)": item.get("age_minutes"),
+                "Clean": item.get("clean"),
+                "Selected": item.get("selected"),
+                "Reason": item.get("reason"),
+            }
+            for item in items
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
+    point_ids = [item["id"] for item in valid_items]
+    selected_id = restore_points.get("selected_id")
+    recommended_index = point_ids.index(selected_id) if selected_id in point_ids else 0
+    inspected_id = st.selectbox(
+        "Inspect restore point",
+        point_ids,
+        index=recommended_index,
+        key="restore_point_selector",
+    )
+    inspected = next(item for item in valid_items if item["id"] == inspected_id)
+    st.caption(inspected.get("reason", ""))
+    st.dataframe(
+        inspected.get("checks", []),
+        use_container_width=True,
+        hide_index=True,
+    )
+    if restore_points.get("warning"):
+        st.warning(restore_points["warning"])
+
+def render_version_options(version_options):
+    options = version_options.get("options")
+    if not isinstance(options, list):
+        return
+    st.subheader("Version options")
+    st.caption(
+        f"{version_options.get('package', 'Package')}: "
+        f"{version_options.get('current', 'unknown')} → "
+        f"{version_options.get('recommended') or 'no recommendation'}"
+    )
+    st.dataframe(
+        [
+            {
+                "Option": option.get("kind"),
+                "Version": option.get("version"),
+                "Service health": option.get("service_health"),
+                "Patch present": option.get("patch_present"),
+                "Detail": option.get("detail"),
+            }
+            for option in options
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
+    st.caption(version_options.get("reason", ""))
+
+def render_sbom(sbom):
+    components = sbom.get("components")
+    summary = sbom.get("summary")
+    if not isinstance(components, list) or not isinstance(summary, dict):
+        return
+    st.subheader("Software bill of materials")
+    total_cols = st.columns(2)
+    total_cols[0].metric("Components", summary.get("total", len(components)))
+    total_cols[1].metric("Vulnerable components", summary.get("vulnerable", "—"))
+    st.dataframe(
+        [
+            {
+                "Package": component.get("name"),
+                "Version": component.get("version"),
+                "Ecosystem": component.get("ecosystem"),
+                "Vulnerable": component.get("vulnerable"),
+                "Advisory": component.get("advisory_id"),
+                "Fixed version": component.get("fixed_version"),
+                "Package URL": component.get("purl"),
+            }
+            for component in components
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
+
+def render_impact(impact):
+    nodes = impact.get("nodes")
+    edges = impact.get("edges")
+    failures = impact.get("failures")
+    if not isinstance(nodes, list) or not nodes or not isinstance(edges, list) or not isinstance(failures, list):
+        return
+
+    st.subheader("Recovery dependency path")
+    graph = nx.DiGraph()
+    graph.add_nodes_from((node["id"], node) for node in nodes)
+    graph.add_edges_from((edge["from"], edge["to"]) for edge in edges)
+    node_ids = [node["id"] for node in nodes]
+    labels = {node["id"]: node.get("label", node["id"]) for node in nodes}
+    selected_failure = st.selectbox(
+        "Simulate failure of...",
+        node_ids,
+        format_func=lambda node_id: labels[node_id],
+        key="impact_failure_selector",
+    )
+    failure = next((item for item in failures if item.get("failed") == selected_failure), None)
+    if failure:
+        st.info(failure.get("business_impact", "No business impact detail available."))
+        affected = failure.get("affected", [])
+        st.caption(
+            "Affected components: "
+            + (", ".join(labels.get(node_id, node_id) for node_id in affected) or "none")
+        )
+
+    positions = nx.spring_layout(graph, seed=42)
+    edge_x, edge_y = [], []
+    for source, target in graph.edges:
+        edge_x.extend([positions[source][0], positions[target][0], None])
+        edge_y.extend([positions[source][1], positions[target][1], None])
+    affected_ids = set(failure.get("affected", [])) if failure else set()
+    node_colors = [
+        "#bd3038" if node_id == selected_failure
+        else "#f0a04b" if node_id in affected_ids
+        else "#16834a" if graph.nodes[node_id].get("status") == "pass"
+        else "#bd3038" if graph.nodes[node_id].get("status") == "fail"
+        else "#c87816"
+        for node_id in node_ids
+    ]
+    figure = go.Figure()
+    figure.add_trace(
+        go.Scatter(
+            x=edge_x,
+            y=edge_y,
+            mode="lines",
+            line=dict(color="#8290a4", width=2),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+    figure.add_trace(
+        go.Scatter(
+            x=[positions[node_id][0] for node_id in node_ids],
+            y=[positions[node_id][1] for node_id in node_ids],
+            mode="markers+text",
+            text=[labels[node_id] for node_id in node_ids],
+            textposition="bottom center",
+            hovertext=[
+                f"{labels[node_id]} · {graph.nodes[node_id].get('type', 'component')} · "
+                f"{graph.nodes[node_id].get('status', 'unknown')}"
+                for node_id in node_ids
+            ],
+            hoverinfo="text",
+            marker=dict(size=24, color=node_colors, line=dict(color="#326ca8", width=1)),
+            showlegend=False,
+        )
+    )
+    figure.update_layout(
+        height=360,
+        margin=dict(t=10, b=55, l=20, r=20),
+        xaxis=dict(visible=False),
+        yaxis=dict(visible=False),
+        plot_bgcolor="white",
+    )
+    st.plotly_chart(figure, use_container_width=True)
+
 st.set_page_config(page_title="NIKO | Recovery readiness", page_icon="🛡️", layout="wide")
 st.title("NIKO Recovery Readiness")
 st.caption("Check security, transaction integrity, and access policy before restoring service.")
 report, source, load_error = load_report()
 st.caption(f"Report source: `{source}`" + (f" · latest report unavailable ({load_error})" if load_error else ""))
+comparison_path = REPORTS / "comparison.json"
+if not comparison_path.exists():
+    comparison_path = FIXTURES / "comparison.json"
+try:
+    comparison = load_comparison(comparison_path)
+except (OSError, ValueError) as exc:
+    comparison = None
+    st.error(f"Could not load comparison data: {exc}")
 with st.sidebar:
     st.header("Scenario")
     selected = st.selectbox("Choose a scenario", scenario_names())
@@ -90,18 +314,21 @@ timing_label = duration_timing_label(report)
 if timing_label:
     st.caption(timing_label)
 st.plotly_chart(chart, use_container_width=True)
+if comparison:
+    render_comparison(comparison)
+if isinstance(report.get("restore_points"), dict):
+    render_restore_points(report["restore_points"])
+if isinstance(report.get("version_options"), dict):
+    render_version_options(report["version_options"])
+if isinstance(report.get("sbom"), dict):
+    render_sbom(report["sbom"])
 metric_cols = st.columns(3)
 for col, strategy in zip(metric_cols, strategies):
     m = strategy.get("metrics",{})
     col.metric(f"{strategy.get('id')} · Orders lost",m.get("orders_lost","—"))
     col.metric(f"{strategy.get('id')} · Data loss",f"{m.get('data_loss_seconds','—')}s")
-st.subheader("Recovery dependency path")
-graph = nx.DiGraph([("Shop service","Database"),("Database","Dependencies"),("Dependencies","Access policies")])
-fig = go.Figure()
-for i, (a,b) in enumerate(graph.edges): fig.add_trace(go.Scatter(x=[i,i+1],y=[0,0],mode="lines",line=dict(color="#8290a4",width=3),hoverinfo="skip",showlegend=False))
-fig.add_trace(go.Scatter(x=[0,1,2,3],y=[0,0,0,0],mode="markers+text",text=["Shop service","Database","Dependencies","Access policies"],textposition="bottom center",marker=dict(size=23,color="#dce9f8",line=dict(color="#326ca8",width=2)),showlegend=False))
-fig.update_layout(height=125,margin=dict(t=4,b=30,l=10,r=10),xaxis=dict(visible=False),yaxis=dict(visible=False),plot_bgcolor="white")
-st.plotly_chart(fig,use_container_width=True)
+if isinstance(report.get("impact"), dict):
+    render_impact(report["impact"])
 st.subheader("Human approval")
 recommended = report.get("recommended")
 if not recommended: st.info("No GO strategy is recommended by this report.")

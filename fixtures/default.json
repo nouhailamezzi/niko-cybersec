@@ -1,8 +1,1096 @@
 {
-  "scenario": "default", "generated_at": "2026-12-20T12:00:00Z", "rto_seconds": 60, "rpo_seconds": 300,
+  "scenario": "default",
+  "generated_at": "2026-12-20T17:26:34Z",
+  "rto_seconds": 60.0,
+  "rpo_seconds": 300.0,
+  "timing_mode": "real",
+  "restore_points": {
+    "retention_minutes": 60,
+    "items": [
+      {
+        "id": "latest-vulnerable",
+        "age_minutes": 5,
+        "clean": false,
+        "checks": [
+          {
+            "id": "service_health",
+            "status": "pass"
+          },
+          {
+            "id": "patch_present",
+            "status": "fail"
+          },
+          {
+            "id": "transactions_intact",
+            "status": "pass"
+          },
+          {
+            "id": "policies_conformant",
+            "status": "pass"
+          },
+          {
+            "id": "manifest_available",
+            "status": "pass"
+          },
+          {
+            "id": "rto_met",
+            "status": "pass"
+          },
+          {
+            "id": "rpo_met",
+            "status": "pass"
+          }
+        ],
+        "selected": false,
+        "reason": "Not clean; failed critical checks: patch_present"
+      },
+      {
+        "id": "missing-recent-orders",
+        "age_minutes": 15,
+        "clean": false,
+        "checks": [
+          {
+            "id": "service_health",
+            "status": "pass"
+          },
+          {
+            "id": "patch_present",
+            "status": "pass"
+          },
+          {
+            "id": "transactions_intact",
+            "status": "fail"
+          },
+          {
+            "id": "policies_conformant",
+            "status": "pass"
+          },
+          {
+            "id": "manifest_available",
+            "status": "pass"
+          },
+          {
+            "id": "rto_met",
+            "status": "pass"
+          },
+          {
+            "id": "rpo_met",
+            "status": "fail"
+          }
+        ],
+        "selected": false,
+        "reason": "Not clean; failed critical checks: transactions_intact"
+      },
+      {
+        "id": "policy-disabled",
+        "age_minutes": 30,
+        "clean": false,
+        "checks": [
+          {
+            "id": "service_health",
+            "status": "pass"
+          },
+          {
+            "id": "patch_present",
+            "status": "pass"
+          },
+          {
+            "id": "transactions_intact",
+            "status": "pass"
+          },
+          {
+            "id": "policies_conformant",
+            "status": "fail"
+          },
+          {
+            "id": "manifest_available",
+            "status": "pass"
+          },
+          {
+            "id": "rto_met",
+            "status": "pass"
+          },
+          {
+            "id": "rpo_met",
+            "status": "pass"
+          }
+        ],
+        "selected": false,
+        "reason": "Not clean; failed critical checks: policies_conformant"
+      },
+      {
+        "id": "clean",
+        "age_minutes": 45,
+        "clean": true,
+        "checks": [
+          {
+            "id": "service_health",
+            "status": "pass"
+          },
+          {
+            "id": "patch_present",
+            "status": "pass"
+          },
+          {
+            "id": "transactions_intact",
+            "status": "pass"
+          },
+          {
+            "id": "policies_conformant",
+            "status": "pass"
+          },
+          {
+            "id": "manifest_available",
+            "status": "pass"
+          },
+          {
+            "id": "rto_met",
+            "status": "pass"
+          },
+          {
+            "id": "rpo_met",
+            "status": "pass"
+          }
+        ],
+        "selected": true,
+        "reason": "Most recent clean restore point inside the retention window; age is seeded demo data."
+      }
+    ],
+    "selected_id": "clean",
+    "warning": null
+  },
+  "version_options": {
+    "package": "vulnerable-lib",
+    "current": "1.2.1",
+    "options": [
+      {
+        "kind": "roll_forward",
+        "version": "1.2.1",
+        "service_health": "pass",
+        "patch_present": "pass",
+        "detail": "service_health: pass; patch_present: pass"
+      },
+      {
+        "kind": "downgrade",
+        "version": "0.9.9",
+        "service_health": "pass",
+        "patch_present": "pass",
+        "detail": "service_health: pass; patch_present: pass"
+      }
+    ],
+    "recommended": "roll_forward",
+    "reason": "Roll-forward passed both checks and is preferred when compatible."
+  },
+  "sbom": {
+    "format": "CycloneDX-1.5",
+    "ecosystems": [
+      "npm",
+      "pypi"
+    ],
+    "components": [
+      {
+        "name": "checkout-ui",
+        "version": "1.0.0",
+        "ecosystem": "npm",
+        "purl": "pkg:npm/checkout-ui@1.0.0",
+        "vulnerable": true,
+        "advisory_id": "NIKO-FAKE-2026-0003",
+        "fixed_version": "1.0.2"
+      },
+      {
+        "name": "react",
+        "version": "18.3.1",
+        "ecosystem": "npm",
+        "purl": "pkg:npm/react@18.3.1",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "react-dom",
+        "version": "18.3.1",
+        "ecosystem": "npm",
+        "purl": "pkg:npm/react-dom@18.3.1",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "sandbox-parser",
+        "version": "0.8.0",
+        "ecosystem": "npm",
+        "purl": "pkg:npm/sandbox-parser@0.8.0",
+        "vulnerable": true,
+        "advisory_id": "NIKO-FAKE-2026-0004",
+        "fixed_version": "0.8.3"
+      },
+      {
+        "name": "typescript",
+        "version": "5.6.3",
+        "ecosystem": "npm",
+        "purl": "pkg:npm/typescript@5.6.3",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "fastapi",
+        "version": "0.115.0",
+        "ecosystem": "pypi",
+        "purl": "pkg:pypi/fastapi@0.115.0",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "httpx",
+        "version": "0.27.0",
+        "ecosystem": "pypi",
+        "purl": "pkg:pypi/httpx@0.27.0",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "pydantic",
+        "version": "2.9.0",
+        "ecosystem": "pypi",
+        "purl": "pkg:pypi/pydantic@2.9.0",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "safe-utils",
+        "version": "2.4.0",
+        "ecosystem": "pypi",
+        "purl": "pkg:pypi/safe-utils@2.4.0",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "shop-core",
+        "version": "1.3.2",
+        "ecosystem": "pypi",
+        "purl": "pkg:pypi/shop-core@1.3.2",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "starlette",
+        "version": "0.41.0",
+        "ecosystem": "pypi",
+        "purl": "pkg:pypi/starlette@0.41.0",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "typing-extensions",
+        "version": "4.12.0",
+        "ecosystem": "pypi",
+        "purl": "pkg:pypi/typing-extensions@4.12.0",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "unsafe-utils",
+        "version": "0.5.0",
+        "ecosystem": "pypi",
+        "purl": "pkg:pypi/unsafe-utils@0.5.0",
+        "vulnerable": true,
+        "advisory_id": "NIKO-FAKE-2026-0002",
+        "fixed_version": "0.5.2"
+      },
+      {
+        "name": "uvicorn",
+        "version": "0.30.0",
+        "ecosystem": "pypi",
+        "purl": "pkg:pypi/uvicorn@0.30.0",
+        "vulnerable": false,
+        "advisory_id": null,
+        "fixed_version": null
+      },
+      {
+        "name": "vulnerable-lib",
+        "version": "1.0.0",
+        "ecosystem": "pypi",
+        "purl": "pkg:pypi/vulnerable-lib@1.0.0",
+        "vulnerable": true,
+        "advisory_id": "NIKO-FAKE-2026-0001",
+        "fixed_version": "1.2.1"
+      }
+    ],
+    "summary": {
+      "total": 15,
+      "vulnerable": 4
+    },
+    "cyclonedx": {
+      "bomFormat": "CycloneDX",
+      "specVersion": "1.5",
+      "version": 1,
+      "components": [
+        {
+          "type": "library",
+          "name": "checkout-ui",
+          "version": "1.0.0",
+          "purl": "pkg:npm/checkout-ui@1.0.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "npm"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "true"
+            },
+            {
+              "name": "niko:advisory_id",
+              "value": "NIKO-FAKE-2026-0003"
+            },
+            {
+              "name": "niko:fixed_version",
+              "value": "1.0.2"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "react",
+          "version": "18.3.1",
+          "purl": "pkg:npm/react@18.3.1",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "npm"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "react-dom",
+          "version": "18.3.1",
+          "purl": "pkg:npm/react-dom@18.3.1",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "npm"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "sandbox-parser",
+          "version": "0.8.0",
+          "purl": "pkg:npm/sandbox-parser@0.8.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "npm"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "true"
+            },
+            {
+              "name": "niko:advisory_id",
+              "value": "NIKO-FAKE-2026-0004"
+            },
+            {
+              "name": "niko:fixed_version",
+              "value": "0.8.3"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "typescript",
+          "version": "5.6.3",
+          "purl": "pkg:npm/typescript@5.6.3",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "npm"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "fastapi",
+          "version": "0.115.0",
+          "purl": "pkg:pypi/fastapi@0.115.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "pypi"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "httpx",
+          "version": "0.27.0",
+          "purl": "pkg:pypi/httpx@0.27.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "pypi"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "pydantic",
+          "version": "2.9.0",
+          "purl": "pkg:pypi/pydantic@2.9.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "pypi"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "safe-utils",
+          "version": "2.4.0",
+          "purl": "pkg:pypi/safe-utils@2.4.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "pypi"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "shop-core",
+          "version": "1.3.2",
+          "purl": "pkg:pypi/shop-core@1.3.2",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "pypi"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "starlette",
+          "version": "0.41.0",
+          "purl": "pkg:pypi/starlette@0.41.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "pypi"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "typing-extensions",
+          "version": "4.12.0",
+          "purl": "pkg:pypi/typing-extensions@4.12.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "pypi"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "unsafe-utils",
+          "version": "0.5.0",
+          "purl": "pkg:pypi/unsafe-utils@0.5.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "pypi"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "true"
+            },
+            {
+              "name": "niko:advisory_id",
+              "value": "NIKO-FAKE-2026-0002"
+            },
+            {
+              "name": "niko:fixed_version",
+              "value": "0.5.2"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "uvicorn",
+          "version": "0.30.0",
+          "purl": "pkg:pypi/uvicorn@0.30.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "pypi"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "name": "vulnerable-lib",
+          "version": "1.0.0",
+          "purl": "pkg:pypi/vulnerable-lib@1.0.0",
+          "properties": [
+            {
+              "name": "niko:ecosystem",
+              "value": "pypi"
+            },
+            {
+              "name": "niko:vulnerable",
+              "value": "true"
+            },
+            {
+              "name": "niko:advisory_id",
+              "value": "NIKO-FAKE-2026-0001"
+            },
+            {
+              "name": "niko:fixed_version",
+              "value": "1.2.1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "impact": {
+    "nodes": [
+      {
+        "id": "shop_database",
+        "type": "database",
+        "label": "Shop SQLite database",
+        "status": "pass"
+      },
+      {
+        "id": "python_dependencies",
+        "type": "dependency",
+        "label": "Pinned Python runtime dependencies",
+        "status": "pass"
+      },
+      {
+        "id": "shop_service",
+        "type": "service",
+        "label": "NIKO mini shop API",
+        "status": "pass"
+      },
+      {
+        "id": "policy_orders",
+        "type": "policy",
+        "label": "Access policy /orders",
+        "status": "pass"
+      },
+      {
+        "id": "policy_admin_export",
+        "type": "policy",
+        "label": "Access policy /admin/export",
+        "status": "pass"
+      },
+      {
+        "id": "activity_catalog",
+        "type": "business_activity",
+        "label": "Catalog",
+        "status": "pass"
+      },
+      {
+        "id": "activity_checkout",
+        "type": "business_activity",
+        "label": "Checkout",
+        "status": "pass"
+      },
+      {
+        "id": "activity_admin_export",
+        "type": "business_activity",
+        "label": "Admin export",
+        "status": "pass"
+      }
+    ],
+    "edges": [
+      {
+        "from": "shop_database",
+        "to": "shop_service",
+        "type": "requires"
+      },
+      {
+        "from": "python_dependencies",
+        "to": "shop_service",
+        "type": "requires"
+      },
+      {
+        "from": "shop_service",
+        "to": "activity_catalog",
+        "type": "serves"
+      },
+      {
+        "from": "shop_service",
+        "to": "activity_checkout",
+        "type": "serves"
+      },
+      {
+        "from": "shop_service",
+        "to": "activity_admin_export",
+        "type": "serves"
+      },
+      {
+        "from": "policy_orders",
+        "to": "activity_catalog",
+        "type": "authorizes"
+      },
+      {
+        "from": "policy_orders",
+        "to": "activity_checkout",
+        "type": "authorizes"
+      },
+      {
+        "from": "policy_admin_export",
+        "to": "activity_admin_export",
+        "type": "authorizes"
+      }
+    ],
+    "failures": [
+      {
+        "failed": "shop_database",
+        "affected": [
+          "activity_admin_export",
+          "activity_catalog",
+          "activity_checkout",
+          "shop_service"
+        ],
+        "business_impact": "Admin export and Catalog and Checkout are affected if Shop SQLite database fails."
+      },
+      {
+        "failed": "python_dependencies",
+        "affected": [
+          "activity_admin_export",
+          "activity_catalog",
+          "activity_checkout",
+          "shop_service"
+        ],
+        "business_impact": "Admin export and Catalog and Checkout are affected if Pinned Python runtime dependencies fails."
+      },
+      {
+        "failed": "shop_service",
+        "affected": [
+          "activity_admin_export",
+          "activity_catalog",
+          "activity_checkout"
+        ],
+        "business_impact": "Admin export and Catalog and Checkout are affected if NIKO mini shop API fails."
+      },
+      {
+        "failed": "policy_orders",
+        "affected": [
+          "activity_catalog",
+          "activity_checkout"
+        ],
+        "business_impact": "Catalog and Checkout are affected if Access policy /orders fails."
+      },
+      {
+        "failed": "policy_admin_export",
+        "affected": [
+          "activity_admin_export"
+        ],
+        "business_impact": "Admin export is affected if Access policy /admin/export fails."
+      },
+      {
+        "failed": "activity_catalog",
+        "affected": [],
+        "business_impact": "Catalog is affected if Catalog fails."
+      },
+      {
+        "failed": "activity_checkout",
+        "affected": [],
+        "business_impact": "Checkout is affected if Checkout fails."
+      },
+      {
+        "failed": "activity_admin_export",
+        "affected": [],
+        "business_impact": "Admin export is affected if Admin export fails."
+      }
+    ],
+    "spof": [
+      "python_dependencies",
+      "shop_database",
+      "shop_service"
+    ]
+  },
   "strategies": [
-    {"id":"A","name":"Restore latest snapshot","duration_seconds":4.2,"checks":[{"id":"service_health","critical":true,"status":"pass","detail":"Health endpoint returned 200"},{"id":"patch_present","critical":true,"status":"fail","detail":"vulnerable-lib 1.0.0 is listed as vulnerable (fixed in 1.2.1)"},{"id":"transactions_intact","critical":true,"status":"pass","detail":"All 120 confirmed orders match the trusted manifest"},{"id":"policies_conformant","critical":true,"status":"pass","detail":"Policies match baseline"},{"id":"manifest_available","critical":true,"status":"pass","detail":"Trusted manifest verified"},{"id":"rto_met","critical":false,"status":"pass","detail":"4.2s is within 60s"},{"id":"rpo_met","critical":false,"status":"pass","detail":"0s data loss is within 300s"}],"metrics":{"orders_expected":120,"orders_lost":0,"data_loss_seconds":0},"decision":"NO-GO","reasons":["patch_present failed"]},
-    {"id":"B","name":"Patch + restore old snapshot","duration_seconds":7.8,"checks":[{"id":"service_health","critical":true,"status":"pass","detail":"Health endpoint returned 200"},{"id":"patch_present","critical":true,"status":"pass","detail":"vulnerable-lib 1.2.1 is patched"},{"id":"transactions_intact","critical":true,"status":"fail","detail":"8 confirmed orders are absent from the old snapshot"},{"id":"policies_conformant","critical":true,"status":"fail","detail":"checkout policy is disabled"},{"id":"manifest_available","critical":true,"status":"pass","detail":"Trusted manifest verified"},{"id":"rto_met","critical":false,"status":"pass","detail":"7.8s is within 60s"},{"id":"rpo_met","critical":false,"status":"fail","detail":"420s data-loss window exceeds 300s"}],"metrics":{"orders_expected":120,"orders_lost":8,"data_loss_seconds":420},"decision":"NO-GO","reasons":["transactions_intact failed","policies_conformant failed"]},
-    {"id":"C","name":"Verified recovery","duration_seconds":12.4,"checks":[{"id":"service_health","critical":true,"status":"pass","detail":"Health endpoint returned 200"},{"id":"patch_present","critical":true,"status":"pass","detail":"vulnerable-lib 1.2.1 is patched"},{"id":"transactions_intact","critical":true,"status":"pass","detail":"All 120 confirmed orders match the trusted manifest"},{"id":"policies_conformant","critical":true,"status":"pass","detail":"Policies match baseline"},{"id":"manifest_available","critical":true,"status":"pass","detail":"Trusted manifest verified"},{"id":"rto_met","critical":false,"status":"pass","detail":"12.4s is within 60s"},{"id":"rpo_met","critical":false,"status":"pass","detail":"0s data loss is within 300s"}],"metrics":{"orders_expected":120,"orders_lost":0,"data_loss_seconds":0},"decision":"GO","reasons":[]}],
-  "recommended":"C", "human_approval_required":true
+    {
+      "id": "A",
+      "name": "Restore latest snapshot",
+      "duration_seconds": 0.0044,
+      "checks": [
+        {
+          "id": "service_health",
+          "critical": true,
+          "status": "pass",
+          "detail": "App started and /health returned 200",
+          "evidence": {
+            "status_code": 200,
+            "response": {
+              "status": "ok",
+              "service": "niko-mini-shop"
+            }
+          }
+        },
+        {
+          "id": "patch_present",
+          "critical": true,
+          "status": "fail",
+          "detail": "vulnerable-lib 1.0.0 is listed as vulnerable (fixed in 1.2.1)",
+          "evidence": {
+            "package": "vulnerable-lib",
+            "version": "1.0.0",
+            "fixed_version": "1.2.1",
+            "advisory_id": "NIKO-FAKE-2026-0001",
+            "findings": [
+              {
+                "package": "vulnerable-lib",
+                "version": "1.0.0",
+                "fixed_version": "1.2.1",
+                "advisory_id": "NIKO-FAKE-2026-0001"
+              },
+              {
+                "package": "unsafe-utils",
+                "version": "0.5.0",
+                "fixed_version": "0.5.2",
+                "advisory_id": "NIKO-FAKE-2026-0002"
+              }
+            ]
+          }
+        },
+        {
+          "id": "transactions_intact",
+          "critical": true,
+          "status": "pass",
+          "detail": "All 120 confirmed orders verified with matching HMAC",
+          "evidence": {
+            "orders_expected": 120,
+            "orders_verified": 120
+          }
+        },
+        {
+          "id": "policies_conformant",
+          "critical": true,
+          "status": "pass",
+          "detail": "All 3 access policies match baseline",
+          "evidence": {
+            "policy_count": 3
+          }
+        },
+        {
+          "id": "manifest_available",
+          "critical": true,
+          "status": "pass",
+          "detail": "Trusted manifest verified (120 confirmed orders)",
+          "evidence": {
+            "manifest_file": "manifest.json",
+            "orders_count": 120,
+            "algorithm": "HMAC-SHA256"
+          }
+        },
+        {
+          "id": "rto_met",
+          "critical": false,
+          "status": "pass",
+          "detail": "Recovery duration 0.0044s <= RTO 60.0s",
+          "evidence": {
+            "duration_seconds": 0.0044,
+            "rto_seconds": 60.0
+          }
+        },
+        {
+          "id": "rpo_met",
+          "critical": false,
+          "status": "pass",
+          "detail": "Data-loss window 0.00s <= RPO 300.0s",
+          "evidence": {
+            "data_loss_seconds": 0.0,
+            "rpo_seconds": 300.0
+          }
+        }
+      ],
+      "metrics": {
+        "orders_expected": 120,
+        "orders_lost": 0,
+        "data_loss_seconds": 0.0
+      },
+      "decision": "NO-GO",
+      "reasons": [
+        "patch_present failed"
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Patch + restore old snapshot",
+      "duration_seconds": 0.0196,
+      "checks": [
+        {
+          "id": "service_health",
+          "critical": true,
+          "status": "pass",
+          "detail": "App started and /health returned 200",
+          "evidence": {
+            "status_code": 200,
+            "response": {
+              "status": "ok",
+              "service": "niko-mini-shop"
+            }
+          }
+        },
+        {
+          "id": "patch_present",
+          "critical": true,
+          "status": "pass",
+          "detail": "All advisory-tracked packages are on non-vulnerable versions",
+          "evidence": {
+            "checked_versions": {
+              "vulnerable-lib": "1.2.1",
+              "unsafe-utils": "0.5.2"
+            }
+          }
+        },
+        {
+          "id": "transactions_intact",
+          "critical": true,
+          "status": "fail",
+          "detail": "Confirmed order integrity failed (15 missing of 120)",
+          "evidence": {
+            "orders_expected": 120,
+            "orders_lost": 15,
+            "missing_order_ids": [
+              "ORD-0106",
+              "ORD-0107",
+              "ORD-0108",
+              "ORD-0109",
+              "ORD-0110",
+              "ORD-0111",
+              "ORD-0112",
+              "ORD-0113",
+              "ORD-0114",
+              "ORD-0115",
+              "ORD-0116",
+              "ORD-0117",
+              "ORD-0118",
+              "ORD-0119",
+              "ORD-0120"
+            ],
+            "mismatched_order_ids": [],
+            "data_loss_seconds": 450.0
+          }
+        },
+        {
+          "id": "policies_conformant",
+          "critical": true,
+          "status": "fail",
+          "detail": "Access policies diverge from baseline on: /admin/export",
+          "evidence": {
+            "differences": [
+              {
+                "endpoint": "/admin/export",
+                "expected": {
+                  "endpoint": "/admin/export",
+                  "required_role": "admin",
+                  "enabled": true
+                },
+                "actual": {
+                  "endpoint": "/admin/export",
+                  "required_role": "admin",
+                  "enabled": false
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "manifest_available",
+          "critical": true,
+          "status": "pass",
+          "detail": "Trusted manifest verified (120 confirmed orders)",
+          "evidence": {
+            "manifest_file": "manifest.json",
+            "orders_count": 120,
+            "algorithm": "HMAC-SHA256"
+          }
+        },
+        {
+          "id": "rto_met",
+          "critical": false,
+          "status": "pass",
+          "detail": "Recovery duration 0.0196s <= RTO 60.0s",
+          "evidence": {
+            "duration_seconds": 0.0196,
+            "rto_seconds": 60.0
+          }
+        },
+        {
+          "id": "rpo_met",
+          "critical": false,
+          "status": "fail",
+          "detail": "Data-loss window 450.00s exceeds RPO 300.0s",
+          "evidence": {
+            "data_loss_seconds": 450.0,
+            "rpo_seconds": 300.0
+          }
+        }
+      ],
+      "metrics": {
+        "orders_expected": 120,
+        "orders_lost": 15,
+        "data_loss_seconds": 450.0
+      },
+      "decision": "NO-GO",
+      "reasons": [
+        "transactions_intact failed",
+        "policies_conformant failed"
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Verified recovery",
+      "duration_seconds": 0.0321,
+      "checks": [
+        {
+          "id": "service_health",
+          "critical": true,
+          "status": "pass",
+          "detail": "App started and /health returned 200",
+          "evidence": {
+            "status_code": 200,
+            "response": {
+              "status": "ok",
+              "service": "niko-mini-shop"
+            }
+          }
+        },
+        {
+          "id": "patch_present",
+          "critical": true,
+          "status": "pass",
+          "detail": "All advisory-tracked packages are on non-vulnerable versions",
+          "evidence": {
+            "checked_versions": {
+              "vulnerable-lib": "1.2.1",
+              "unsafe-utils": "0.5.2"
+            }
+          }
+        },
+        {
+          "id": "transactions_intact",
+          "critical": true,
+          "status": "pass",
+          "detail": "All 120 confirmed orders verified with matching HMAC",
+          "evidence": {
+            "orders_expected": 120,
+            "orders_verified": 120
+          }
+        },
+        {
+          "id": "policies_conformant",
+          "critical": true,
+          "status": "pass",
+          "detail": "All 3 access policies match baseline",
+          "evidence": {
+            "policy_count": 3
+          }
+        },
+        {
+          "id": "manifest_available",
+          "critical": true,
+          "status": "pass",
+          "detail": "Trusted manifest verified (120 confirmed orders)",
+          "evidence": {
+            "manifest_file": "manifest.json",
+            "orders_count": 120,
+            "algorithm": "HMAC-SHA256"
+          }
+        },
+        {
+          "id": "rto_met",
+          "critical": false,
+          "status": "pass",
+          "detail": "Recovery duration 0.0321s <= RTO 60.0s",
+          "evidence": {
+            "duration_seconds": 0.0321,
+            "rto_seconds": 60.0
+          }
+        },
+        {
+          "id": "rpo_met",
+          "critical": false,
+          "status": "pass",
+          "detail": "Data-loss window 0.00s <= RPO 300.0s",
+          "evidence": {
+            "data_loss_seconds": 0.0,
+            "rpo_seconds": 300.0
+          }
+        }
+      ],
+      "metrics": {
+        "orders_expected": 120,
+        "orders_lost": 0,
+        "data_loss_seconds": 0.0
+      },
+      "decision": "GO",
+      "reasons": [
+        "all checks passed"
+      ]
+    }
+  ],
+  "recommended": "C",
+  "human_approval_required": true
 }

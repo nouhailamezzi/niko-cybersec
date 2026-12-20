@@ -178,6 +178,49 @@ def test_slow_demo_runs_project_cli_and_dependency_graph(monkeypatch):
     assert len(test_app.get("plotly_chart")) == 2
     assert not test_app.exception
 
+def test_new_report_views_render_from_fixtures(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+
+    assert not test_app.exception
+    expected_sections = {
+        "Health check only vs NIKO",
+        "Restore points",
+        "Version options",
+        "Software bill of materials",
+        "Recovery dependency path",
+    }
+    assert expected_sections.issubset({item.value for item in test_app.subheader})
+    assert any(item.label == "Inspect restore point" for item in test_app.selectbox)
+    failure_selector = next(
+        item for item in test_app.selectbox
+        if item.label == "Simulate failure of..."
+    )
+    failure_selector.select("policy_admin_export").run(timeout=30)
+    assert not test_app.exception
+    report, _, _ = load_report()
+    expected_impact = next(
+        item["business_impact"]
+        for item in report["impact"]["failures"]
+        if item["failed"] == "policy_admin_export"
+    )
+    assert expected_impact in {item.value for item in test_app.info}
+
+
+def test_legacy_report_fixture_has_no_new_optional_sections():
+    legacy_report, _, error = load_report(ROOT / "fixtures" / "restricted_rto.json")
+
+    assert error is None
+    assert not {
+        "restore_points",
+        "version_options",
+        "sbom",
+        "impact",
+    }.intersection(legacy_report)
+
+def test_comparison_view_hides_when_data_is_missing(tmp_path):
+    assert app.load_comparison(tmp_path / "missing.json") is None
+
 
 @pytest.mark.parametrize(
     ("scenario", "expected_c"),
@@ -193,7 +236,10 @@ def test_slow_demo_runs_project_cli_and_dependency_graph(monkeypatch):
 def test_scenario_runs_through_dashboard_and_real_cli(scenario, expected_c, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
-    test_app.selectbox[0].select(scenario).run(timeout=30)
+    next(
+        item for item in test_app.selectbox
+        if item.label == "Choose a scenario"
+    ).select(scenario).run(timeout=30)
     next(button for button in test_app.button if button.label == "Run scenario").click().run(timeout=30)
 
     assert not test_app.exception
