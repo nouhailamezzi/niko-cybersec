@@ -5,6 +5,7 @@
 - Work is on `feature/full`; the completed changes have been pushed to `origin/feature/full`.
 - No known test failures. Do not merge or push to `main`.
 - Generated sandbox and report files are ignored by Git.
+- The dashboard scenario selector falls back to all six known scenarios if CLI discovery times out.
 
 ## Windows setup and run
 
@@ -39,6 +40,8 @@ For any scenario, use:
 
 The dashboard's **Run scenario** control invokes `python -m niko.cli` with `sys.executable` and the repository root as its working directory. **Slow demo mode** passes `--slow`, adding about 3, 12, and 25 seconds to A, B, and C. This is demo timing only; the schema keeps `timing_mode` optional and accepts `real` or `simulated_delay`.
 
+The spoken narration in [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) is 191 words, about 1 minute 28 seconds at 130 words per minute. Its schedule includes the slow-mode wait and the four requested dashboard highlights, plus the UNCERTAIN example and human approval.
+
 ## Implemented report and dashboard sections
 
 All additions below are optional in `schema/report.schema.json`; existing report field names and scenario decisions are preserved. See [SPEC_V2.md](SPEC_V2.md) for the shapes.
@@ -66,7 +69,7 @@ All additions below are optional in `schema/report.schema.json`; existing report
 
 ## Security and secret scan
 
-Scanned tracked worktree contents and all objects reachable from `feature/full` for common API-key/token formats, including Google `AIza` and `AQ.`-prefixed strings, without printing matched values. No matching strings were found. Neither `.env` nor `dashboard/.cache` is tracked, and neither path appears in branch history. `.gitignore` covers `.env`, `sandbox/`, `reports/`, `dashboard/.cache/`, and `__pycache__/`; `git check-ignore` confirmed each rule.
+Scanned tracked worktree contents and all objects reachable from `feature/full` for common provider-specific API-key/token formats without printing matched values. No matching strings were found. Neither `.env` nor `dashboard/.cache` is tracked, and neither path appears in branch history. `.gitignore` covers `.env`, `sandbox/`, `reports/`, `dashboard/.cache/`, and `__pycache__/`; `git check-ignore` confirmed each rule.
 
 ## Verification completed
 
@@ -74,15 +77,37 @@ Commands and results:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-# 69 passed in 133.23s
+# After the dashboard fallback regression fix: 70 passed in 132.30s
 
 & .\run_demo.ps1
 # Dependency installation succeeded.
-# 69 passed in 155.55s.
+# 70 passed in 126.12s.
 # Slow default CLI run: A=NO-GO, B=NO-GO, C=GO; recommended=C.
 ```
 
-All six scenarios were run via the real CLI with separate temporary report and sandbox paths:
+All six scenarios were run via the real CLI with separate temporary report and sandbox paths. The loop used this command for each name in the list:
+
+```powershell
+$python = Join-Path (Get-Location) '.venv\Scripts\python.exe'
+$tempRoot = Join-Path $env:TEMP ('niko-final-cli-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $tempRoot | Out-Null
+$scenarios = @('default','c_incompatible_patch','c_vulnerable_restore','c_missing_transactions','c_policy_disabled','c_manifest_missing')
+try {
+    foreach ($scenario in $scenarios) {
+        $reportPath = Join-Path $tempRoot ($scenario + '.json')
+        $sandboxPath = Join-Path $tempRoot ($scenario + '-sandbox')
+        & $python -m niko.cli run --scenario $scenario --out $reportPath --sandbox-dir $sandboxPath > $null
+        if ($LASTEXITCODE -ne 0) { throw "Scenario CLI failed: $scenario" }
+        $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+        $results = @($report.strategies | ForEach-Object { "$($_.id)=$($_.decision)" }) -join ', '
+        Write-Output "$scenario $results; recommended=$($report.recommended)"
+    }
+} finally {
+    Remove-Item -LiteralPath $tempRoot -Recurse -Force
+}
+```
+
+Observed decisions:
 
 | Scenario | A | B | C |
 |---|---|---|---|
@@ -95,10 +120,23 @@ All six scenarios were run via the real CLI with separate temporary report and s
 
 The full suite includes Streamlit AppTest coverage that runs all six scenarios through the dashboard's real CLI subprocess flow, as well as tests for the dashboard sections, report compatibility, approvals, and Gemini success/fallback behavior.
 
-The `feature/full` GitHub Actions workflow is configured for Python 3.11 on pushes to this branch, pull requests targeting `main`, and manual dispatch. The workflow has not yet been independently confirmed in GitHub Actions.
+The full suite first exposed an intermittent CLI-discovery timeout in the dashboard selector. The fallback now keeps all six scenarios selectable, a focused regression test covers that fallback, and the final full suite passed.
+
+The comparison command was run exactly as:
+
+```powershell
+.\.venv\Scripts\python.exe -m niko.cli compare --out reports/comparison.json
+```
+
+Result: 6 scenarios, 18 strategy rows; `unsafe_approved_by_baseline=15`, `blocked_by_niko=16`, `uncertain=1`, `baseline_wrong=15`, `niko_wrong=0`, and `false_blocks=0`.
+
+The ground-truth label `c_manifest_missing/C` is flagged as arguable: the simulator marks its recovery state safe, but the missing manifest leaves transaction integrity unverifiable. See [GROUND_TRUTH.md](docs/GROUND_TRUTH.md). No test-run optimization was applied because shared sandbox/report reuse risks state leakage and races; the rationale is in [DECISIONS.md](DECISIONS.md).
+
+The GitHub CLI was not installed, so no pull request was created. Its title and description are prepared in [PR_DESCRIPTION.md](docs/PR_DESCRIPTION.md). The GitHub Actions workflow runs for pull requests targeting `main` and on manual dispatch; it has not yet been independently confirmed in GitHub Actions.
 
 ## Remaining limitations
 
 - No live Gemini API request was made. Tests mock a successful response, missing key, quota failure, and network failure. Actual service availability and quotas depend on Google's current terms and the user's account.
 - This remains a local demo with one mini-shop and simulated incident; no production cutover or external system behavior is verified.
 - Slow-mode waits and local execution overhead are not benchmark claims.
+- A pull request still needs to be opened manually from `feature/full` into `main`; do not merge it until reviewed.
