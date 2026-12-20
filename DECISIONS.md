@@ -29,3 +29,7 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 
 7. **Optional Gemini model**:
    - The explainer defaults to `gemini-3.5-flash-lite`, with `GEMINI_MODEL` as an override. Google's official [model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) lists this stable model, and its [pricing documentation](https://ai.google.dev/gemini-api/docs/pricing) lists standard input and output as free-tier. Verified 2026-12-20; availability and terms can change. No API key is stored in the repository.
+
+8. **Health-only comparison scoring**:
+   - The baseline is `GO` only when `service_health` passes; all other statuses map to `NO-GO`.
+   - Ground truth is explicitly labeled for every scenario/strategy from the simulator's injected faults. In `c_manifest_missing`, C's recovery state is safe but cannot be verified; NIKO's `UNCERTAIN` is not counted as a wrong decision. `blocked_by_niko` counts every baseline `GO` that NIKO does not mark `GO`, including `UNCERTAIN`; `niko_wrong` counts explicit false approvals and false blocks only, while `false_blocks` is the safe-strategy subset.
