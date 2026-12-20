@@ -119,7 +119,7 @@ Every section below is optional so reports written before these features remain 
     ]
   },
   "blindspot": {
-    "observed_not_declared": [],
+    "observed_not_declared": ["demo-seed-unlisted-library"],
     "declared_not_observed": [],
     "spof": []
   },

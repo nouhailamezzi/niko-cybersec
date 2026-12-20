@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from niko.checks import run_all_checks
+from niko.blindspot import build_blindspot
 from niko.config import (
     ADVISORIES_PATH,
     DEFAULT_REPORTS_DIR,
@@ -171,6 +172,7 @@ def run_scenario(
         ),
         "impact": build_impact(impact_checks),
         "continuity": derive_continuity(strategy_reports),
+        "blindspot": build_blindspot(layout.snapshot_latest_lockfile),
         "strategies": strategy_reports,
         "recommended": choose_recommended_strategy(strategy_reports),
         "human_approval_required": True,

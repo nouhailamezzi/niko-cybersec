@@ -55,6 +55,9 @@
     "continuity": {
       "$ref": "#/$defs/continuity"
     },
+    "blindspot": {
+      "$ref": "#/$defs/blindspot"
+    },
     "strategies": {
       "type": "array",
       "minItems": 1,
@@ -73,6 +76,16 @@
     }
   },
   "$defs": {
+    "blindspot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observed_not_declared", "declared_not_observed", "spof"],
+      "properties": {
+        "observed_not_declared": {"type": "array", "items": {"type": "string"}},
+        "declared_not_observed": {"type": "array", "items": {"type": "string"}},
+        "spof": {"type": "array", "items": {"type": "string"}}
+      }
+    },
     "continuityService": {
       "type": "object",
       "additionalProperties": false,

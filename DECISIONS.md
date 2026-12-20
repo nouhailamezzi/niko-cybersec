@@ -65,3 +65,7 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
    - A service is `fully` reopenable when its configured checks pass, `degraded` when only non-blocking checks fail, and `not_at_all` when a blocking check fails or any required check is an error.
    - Catalog and checkout use the `/orders` policy; admin export uses `/admin/export`. Endpoint-specific policy differences prevent an unrelated admin-export policy fault from degrading catalog or checkout.
    - The classification is derived and informational; it does not change the strategy decision.
+
+16. **Blind-spot import comparison**:
+   - The analyzer parses Python files under `niko/shop`, ignores standard-library and `niko` imports, and normalizes import/distribution names before comparing with the PyPI lockfile.
+   - The labeled `demo_seed.py` is scanned for `observed_not_declared` but excluded from runtime SPOF candidates. `spof` lists undeclared imports found in runtime shop files; the synthetic demo import therefore does not imply a runtime dependency.
