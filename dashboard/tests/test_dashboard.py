@@ -144,3 +144,26 @@ def test_slow_demo_runs_project_cli_and_dependency_graph(monkeypatch):
     assert any("Recovery dependency path" in item.value for item in test_app.subheader)
     assert len(test_app.get("plotly_chart")) == 2
     assert not test_app.exception
+
+
+@pytest.mark.parametrize(
+    ("scenario", "expected_c"),
+    [
+        ("default", "GO"),
+        ("c_incompatible_patch", "NO-GO"),
+        ("c_vulnerable_restore", "NO-GO"),
+        ("c_missing_transactions", "NO-GO"),
+        ("c_policy_disabled", "NO-GO"),
+        ("c_manifest_missing", "UNCERTAIN"),
+    ],
+)
+def test_scenario_runs_through_dashboard_and_real_cli(scenario, expected_c):
+    test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    test_app.selectbox[0].select(scenario).run(timeout=30)
+    next(button for button in test_app.button if button.label == "Run scenario").click().run(timeout=30)
+
+    assert not test_app.exception
+    report = json.loads((ROOT / "reports" / "latest.json").read_text(encoding="utf-8"))
+    assert report["scenario"] == scenario
+    decisions = {strategy["id"]: strategy["decision"] for strategy in report["strategies"]}
+    assert decisions == {"A":"NO-GO", "B":"NO-GO", "C":expected_c}
