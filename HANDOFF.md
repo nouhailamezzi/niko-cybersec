@@ -64,6 +64,10 @@ All additions below are optional in `schema/report.schema.json`; existing report
 - The dashboard records a human decision locally; it does not perform production cutover. `GO` means only that the configured checks passed.
 - When `NIKO_HMAC_KEY` is unset, the deterministic demo-only fallback documented in [DECISIONS.md](DECISIONS.md) is used. It is not a production secret. Never put an API key in the repository.
 
+## Security and secret scan
+
+Scanned tracked worktree contents and all objects reachable from `feature/full` for common API-key/token formats, including Google `AIza` and `AQ.`-prefixed strings, without printing matched values. No matching strings were found. Neither `.env` nor `dashboard/.cache` is tracked, and neither path appears in branch history. `.gitignore` covers `.env`, `sandbox/`, `reports/`, `dashboard/.cache/`, and `__pycache__/`; `git check-ignore` confirmed each rule.
+
 ## Verification completed
 
 Commands and results:
