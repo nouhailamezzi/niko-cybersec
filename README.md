@@ -53,4 +53,6 @@ The scenarios are `default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_
 
 See [GROUND_TRUTH.md](docs/GROUND_TRUTH.md) for the explicit safe/unsafe/unverifiable labels used by the comparison and the limits of that small experiment.
 
+See the [Business Impact Analysis](docs/BIA.md) and [Judge Q&A](docs/JUDGE_QA.md) for the demo service mapping, thresholds, evidence, and limitations.
+
 `NIKO_HMAC_KEY` may be set locally. When unset, the deterministic demo-only fallback documented in [DECISIONS.md](DECISIONS.md) is used; it is not a production secret. Never commit an API key.

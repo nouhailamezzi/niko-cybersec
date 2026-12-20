@@ -13,7 +13,7 @@
    Recovery decisions are deterministic and based on configured checks. The optional Gemini explanation may restate evidence from the report, but it cannot choose a strategy, change a decision, or add facts. Without a configured service, the deterministic explanation is used.
 
 5. **How were the ground-truth labels chosen?**  
-   The labels are hand-authored for the simulator's seeded and fault-injected recovery states, with reasons tied to executed checks. They cover 18 strategy outcomes across six scenarios; they are not learned labels or an independent production oracle. The missing-manifest case is explicitly arguable because the underlying state is marked safe while transaction integrity cannot be verified.
+   The labels are hand-authored for the simulator's seeded and fault-injected recovery states, with reasons tied to executed checks. They cover 18 strategy outcomes across six scenarios; they are not learned labels or an independent production oracle. The comparison run reported baseline wrong 16, NIKO wrong 0, false blocks 0, and 1 unverifiable case. The `c_manifest_missing/C` outcome is labeled unverifiable because the missing trusted manifest prevents transaction integrity from being confirmed; it is not classified as either safe or unsafe.
 
 6. **What are the limits of the experiment?**  
    It is a small, controlled local demo of one mini-shop and a set of simulated scenarios. It does not measure production recovery accuracy, service availability, financial loss, or real-world security outcomes.
