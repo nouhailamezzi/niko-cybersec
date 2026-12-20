@@ -107,7 +107,12 @@ def render_comparison(comparison):
             "Strategy": strategy.get("id"),
             "Health check only": strategy.get("baseline"),
             "NIKO": strategy.get("niko"),
-            "Ground truth safe": strategy.get("ground_truth_safe"),
+            "Ground truth": str(
+                strategy.get(
+                    "ground_truth_label",
+                    "safe" if strategy.get("ground_truth_safe") else "unsafe",
+                )
+            ).upper(),
             "Decisions differ": strategy.get("differs"),
         }
         for scenario in comparison["scenarios"]
@@ -115,8 +120,12 @@ def render_comparison(comparison):
     ]
     if rows:
         st.dataframe(rows, width="stretch", hide_index=True)
+    if any(row["Ground truth"] == "UNVERIFIABLE" for row in rows):
+        st.warning(
+            "UNVERIFIABLE means evidence cannot classify the recovery as safe or unsafe."
+        )
     totals = comparison["totals"]
-    total_cols = st.columns(6)
+    total_cols = st.columns(7)
     total_labels = (
         ("baseline_wrong", "Health-check wrong"),
         ("niko_wrong", "NIKO wrong"),
@@ -124,6 +133,7 @@ def render_comparison(comparison):
         ("unsafe_approved_by_baseline", "Unsafe approvals"),
         ("blocked_by_niko", "Blocked by NIKO"),
         ("uncertain", "Uncertain"),
+        ("unverifiable_cases", "Unverifiable"),
     )
     for col, (key, label) in zip(total_cols, total_labels):
         col.metric(label, totals.get(key, "—"))

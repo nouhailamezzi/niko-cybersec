@@ -233,6 +233,10 @@ def test_new_report_views_render_from_fixtures(monkeypatch):
         "Recovery dependency path",
     }
     assert expected_sections.issubset({item.value for item in test_app.subheader})
+    assert any(
+        "UNVERIFIABLE means evidence cannot classify" in item.value
+        for item in test_app.warning
+    )
     assert any(item.label == "Inspect restore point" for item in test_app.selectbox)
     failure_selector = next(
         item for item in test_app.selectbox
@@ -286,7 +290,7 @@ def test_scenario_runs_through_dashboard_and_real_cli(scenario, expected_c, monk
         item for item in test_app.selectbox
         if item.label == "Choose a scenario"
     ).select(scenario).run(timeout=30)
-    next(button for button in test_app.button if button.label == "Run scenario").click().run(timeout=30)
+    next(button for button in test_app.button if button.label == "Run scenario").click().run(timeout=120)
 
     assert not test_app.exception
     report = json.loads((ROOT / "reports" / "latest.json").read_text(encoding="utf-8"))

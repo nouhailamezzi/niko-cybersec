@@ -7,12 +7,20 @@ from pathlib import Path
 from typing import Any
 
 from niko.config import DEFAULT_SANDBOX_DIR
-from niko.ground_truth import GROUND_TRUTH
+from niko.ground_truth import GROUND_TRUTH, GroundTruthLabel
 from niko.runner import list_scenarios, run_scenario
 
 
-def _niko_wrong(decision: str, ground_truth_safe: bool) -> bool:
-    if ground_truth_safe:
+def _baseline_wrong(decision: str, ground_truth_label: GroundTruthLabel) -> bool:
+    if ground_truth_label == "unverifiable":
+        return decision == "GO"
+    return (decision == "GO") != (ground_truth_label == "safe")
+
+
+def _niko_wrong(decision: str, ground_truth_label: GroundTruthLabel) -> bool:
+    if ground_truth_label == "unverifiable":
+        return decision == "GO"
+    if ground_truth_label == "safe":
         return decision in ("NO-GO", "RESTRICTED")
     return decision == "GO"
 
@@ -50,7 +58,8 @@ def compare_scenarios(
                 "id": strategy_id,
                 "baseline": baseline,
                 "niko": strategy["decision"],
-                "ground_truth_safe": truth.safe,
+                "ground_truth_label": truth.label,
+                "ground_truth_safe": truth.label == "safe",
                 "differs": baseline != strategy["decision"],
             }
             rows.append(row)
@@ -59,7 +68,7 @@ def compare_scenarios(
 
     totals = {
         "unsafe_approved_by_baseline": sum(
-            row["baseline"] == "GO" and not row["ground_truth_safe"]
+            row["baseline"] == "GO" and row["ground_truth_label"] == "unsafe"
             for row in strategy_rows
         ),
         "blocked_by_niko": sum(
@@ -67,14 +76,19 @@ def compare_scenarios(
         ),
         "uncertain": sum(row["niko"] == "UNCERTAIN" for row in strategy_rows),
         "baseline_wrong": sum(
-            (row["baseline"] == "GO") != row["ground_truth_safe"] for row in strategy_rows
+            _baseline_wrong(row["baseline"], row["ground_truth_label"])
+            for row in strategy_rows
         ),
         "niko_wrong": sum(
-            _niko_wrong(row["niko"], row["ground_truth_safe"]) for row in strategy_rows
+            _niko_wrong(row["niko"], row["ground_truth_label"]) for row in strategy_rows
         ),
         "false_blocks": sum(
-            row["ground_truth_safe"] and row["niko"] in ("NO-GO", "RESTRICTED")
+            row["ground_truth_label"] == "safe"
+            and row["niko"] in ("NO-GO", "RESTRICTED")
             for row in strategy_rows
+        ),
+        "unverifiable_cases": sum(
+            row["ground_truth_label"] == "unverifiable" for row in strategy_rows
         ),
     }
     comparison: dict[str, Any] = {"scenarios": scenarios, "totals": totals}

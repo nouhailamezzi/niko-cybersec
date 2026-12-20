@@ -7,6 +7,7 @@
           "id": "A",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -14,6 +15,7 @@
           "id": "B",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -21,6 +23,7 @@
           "id": "C",
           "baseline": "GO",
           "niko": "GO",
+          "ground_truth_label": "safe",
           "ground_truth_safe": true,
           "differs": false
         }
@@ -33,6 +36,7 @@
           "id": "A",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -40,6 +44,7 @@
           "id": "B",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -47,6 +52,7 @@
           "id": "C",
           "baseline": "NO-GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": false
         }
@@ -59,6 +65,7 @@
           "id": "A",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -66,6 +73,7 @@
           "id": "B",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -73,6 +81,7 @@
           "id": "C",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         }
@@ -85,6 +94,7 @@
           "id": "A",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -92,6 +102,7 @@
           "id": "B",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -99,6 +110,7 @@
           "id": "C",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         }
@@ -111,6 +123,7 @@
           "id": "A",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -118,6 +131,7 @@
           "id": "B",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -125,6 +139,7 @@
           "id": "C",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         }
@@ -137,6 +152,7 @@
           "id": "A",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -144,6 +160,7 @@
           "id": "B",
           "baseline": "GO",
           "niko": "NO-GO",
+          "ground_truth_label": "unsafe",
           "ground_truth_safe": false,
           "differs": true
         },
@@ -151,7 +168,8 @@
           "id": "C",
           "baseline": "GO",
           "niko": "UNCERTAIN",
-          "ground_truth_safe": true,
+          "ground_truth_label": "unverifiable",
+          "ground_truth_safe": false,
           "differs": true
         }
       ]
@@ -161,8 +179,9 @@
     "unsafe_approved_by_baseline": 15,
     "blocked_by_niko": 16,
     "uncertain": 1,
-    "baseline_wrong": 15,
+    "baseline_wrong": 16,
     "niko_wrong": 0,
-    "false_blocks": 0
+    "false_blocks": 0,
+    "unverifiable_cases": 1
   }
 }
