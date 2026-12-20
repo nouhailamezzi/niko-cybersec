@@ -77,11 +77,11 @@ Commands and results:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-# 71 passed in 269.36s
+# 78 passed in 125.09s
 
 & .\run_demo.ps1
 # Both requirements installs succeeded.
-# 71 passed in 238.60s.
+# 78 passed in 151.74s.
 # Slow default CLI run: A=NO-GO, B=NO-GO, C=GO; recommended=C.
 ```
 

@@ -17,8 +17,8 @@ The incident, synthetic advisories, injected faults, restore-point ages, and saf
 
 ## Verification
 
-- `.\.venv\Scripts\python.exe -m pytest -q` — 71 passed in 269.36s.
-- `& .\run_demo.ps1` — both dependency installs completed, 71 passed in 238.60s, then the default slow run reported A/B `NO-GO`, C `GO`.
+- `.\.venv\Scripts\python.exe -m pytest -q` — 78 passed in 125.09s.
+- `& .\run_demo.ps1` — both dependency installs completed, 78 passed in 151.74s, then the default slow run reported A/B `NO-GO`, C `GO`.
 - All six scenarios produce the documented outcomes: default C `GO`; four injected C recovery faults `NO-GO`; missing-manifest C `UNCERTAIN`.
 - `.\.venv\Scripts\python.exe -m niko.cli compare --out reports/comparison.json` — 6 scenarios and 18 strategy rows; unsafe approvals 15, blocked by NIKO 16, uncertain 1, baseline wrong 16, NIKO wrong 0, false blocks 0, and unverifiable cases 1.
 
