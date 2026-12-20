@@ -107,7 +107,7 @@ def render_comparison(comparison):
         for strategy in scenario.get("strategies", [])
     ]
     if rows:
-        st.dataframe(rows, use_container_width=True, hide_index=True)
+        st.dataframe(rows, width="stretch", hide_index=True)
     totals = comparison["totals"]
     total_cols = st.columns(6)
     total_labels = (
@@ -144,7 +144,7 @@ def render_restore_points(restore_points):
             }
             for item in items
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     point_ids = [item["id"] for item in valid_items]
@@ -160,7 +160,7 @@ def render_restore_points(restore_points):
     st.caption(inspected.get("reason", ""))
     st.dataframe(
         inspected.get("checks", []),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     if restore_points.get("warning"):
@@ -187,7 +187,7 @@ def render_version_options(version_options):
             }
             for option in options
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     st.caption(version_options.get("reason", ""))
@@ -214,7 +214,7 @@ def render_sbom(sbom):
             }
             for component in components
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -240,7 +240,7 @@ def render_continuity(continuity):
         f"Derived from {continuity.get('source', 'configured check requirements')}; "
         "informational only and does not change decisions."
     )
-    st.dataframe(rows, use_container_width=True, hide_index=True)
+    st.dataframe(rows, width="stretch", hide_index=True)
 
 def render_impact(impact):
     nodes = impact.get("nodes")
@@ -319,7 +319,7 @@ def render_impact(impact):
         yaxis=dict(visible=False),
         plot_bgcolor="white",
     )
-    st.plotly_chart(figure, use_container_width=True)
+    st.plotly_chart(figure, width="stretch")
 
 st.set_page_config(page_title="NIKO | Recovery readiness", page_icon="🛡️", layout="wide")
 st.title("NIKO Recovery Readiness")
@@ -338,7 +338,7 @@ with st.sidebar:
     st.header("Scenario")
     selected = st.selectbox("Choose a scenario", scenario_names())
     slow_demo = st.checkbox("Slow demo mode")
-    if st.button("Run scenario", type="primary", use_container_width=True):
+    if st.button("Run scenario", type="primary", width="stretch"):
         try:
             command = [sys.executable,"-m","niko.cli","run","--scenario",selected,"--out","reports/latest.json"]
             if slow_demo:
@@ -357,7 +357,7 @@ for col, strategy in zip(cols, strategies):
         col.subheader(f"{strategy.get('id','?')} · {strategy.get('name','Strategy')}")
         col.markdown(f"<span style='background:{COLORS.get(decision,COLORS['UNCERTAIN'])};color:white;padding:5px 12px;border-radius:14px;font-weight:700'>{decision}</span>", unsafe_allow_html=True)
         col.write("")
-        col.dataframe([{"Check":c.get("id","?"),"Critical":c.get("critical",False),"Status":c.get("status","error").upper(),"Detail":c.get("detail","No detail")} for c in strategy.get("checks",[])], use_container_width=True, hide_index=True)
+        col.dataframe([{"Check":c.get("id","?"),"Critical":c.get("critical",False),"Status":c.get("status","error").upper(),"Detail":c.get("detail","No detail")} for c in strategy.get("checks",[])], width="stretch", hide_index=True)
         explanation, origin = explain(strategy)
         col.caption(f"Explanation · {origin}")
         col.write(explanation)
@@ -365,7 +365,7 @@ chart = build_duration_chart(report, strategies)
 timing_label = duration_timing_label(report)
 if timing_label:
     st.caption(timing_label)
-st.plotly_chart(chart, use_container_width=True)
+st.plotly_chart(chart, width="stretch")
 if comparison:
     render_comparison(comparison)
 if isinstance(report.get("restore_points"), dict):
