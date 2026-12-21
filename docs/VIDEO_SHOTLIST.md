@@ -2,7 +2,7 @@
 
 A shot-by-shot recording plan covering **upload → detect → diagnose → test → approve → guide → report → chat** and the three required decision outcomes (**`GO`**, wrong plan **`NO-GO`**, and advice-only **`not tested`**).
 
-All CLI decisions below were confirmed directly by running `.\.venv\Scripts\python.exe -m niko.cli` on `feature/submission-prep`.
+All CLI decisions below were confirmed directly by running `.\.venv\Scripts\python.exe -m niko.cli` on `feature/detector`.
 
 ## Pre-Recording Setup (Off-Camera)
 
@@ -72,7 +72,7 @@ Show all three outcomes cleanly across the guided testing section and the verifi
        Observed output:
        `Incident input complete (P1=UNCERTAIN, P2=UNCERTAIN; recommended=None).` (`transactions_intact:error`, `manifest_available:error`, `rpo_met:error`).
    - **Narration:** *"In the local sandbox, recovery operations execute for real on isolated SQLite, journal, policy, and lockfile copies. Skipping the patch gives NO-GO; the verified rules plan restores, patches, passes all seven checks, and earns GO."*
-   - *(Note for recorder: In `dashboard/guided_assistant.py`, `run_supported_tests` currently calls `--planner legacy` rather than `--planner rules`—see `docs/PREP_BUGS.md` BUG-4—so use the fixed-strategy dashboard / CLI shot above to show the `GO` vs. `NO-GO` comparison clearly.)*
+   - **Guided Assistant testing (`5. TESTING`):** With `dashboard/guided_assistant.py` using `--planner rules`, evidenced faults (`vulnerable_restore`, `missing_transactions`, `policy_disabled`, `incompatible_patch`) reach **`GO`** (`P1=GO`) in **5. TESTING** and pre-select the matching option, `manifest_missing` remains **`UNCERTAIN`**, and unmapped advice-only inputs stay **`AI advice, not tested`** (`UNCERTAIN`).
 
 ### Shot 5 · 1:45 – 2:05 · **Approve** (`6. APPROVAL`)
 - **Screen:** Back in Guided Assistant section **6. APPROVAL** (and/or **Human approval** in the fixed-strategy view).

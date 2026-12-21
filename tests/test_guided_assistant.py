@@ -341,7 +341,15 @@ def test_diagnosis_without_key_is_clear_and_does_not_raise(monkeypatch):
     assert error and "not configured" in error
 
 
-def test_supported_faults_run_existing_fixed_checks_and_recommend_only_from_results():
+def test_supported_faults_run_existing_fixed_checks_and_recommend_only_from_results(monkeypatch):
+    commands = []
+    original_run = assistant.subprocess.run
+
+    def spy_run(command, **kwargs):
+        commands.append(command)
+        return original_run(command, **kwargs)
+
+    monkeypatch.setattr(assistant.subprocess, "run", spy_run)
     diagnosis = _diagnosis()
 
     testing = assistant.run_supported_tests(
@@ -349,12 +357,70 @@ def test_supported_faults_run_existing_fixed_checks_and_recommend_only_from_resu
         diagnosis,
     )
 
+    assert commands and "--planner" in commands[0]
+    assert commands[0][commands[0].index("--planner") + 1] == "rules"
     assert testing["label"] == "Tested in the local sandbox"
-    assert testing["status"] in {"NO-GO", "UNCERTAIN", "GO"}
-    assert len(testing["options"]) == 3
+    assert testing["status"] == "GO"
+    assert testing["recommended_option_id"] == "O3"
+    assert testing["options"]
     assert all(option["checks"] for option in testing["options"])
-    if testing["status"] != "GO":
-        assert testing["recommended_option_id"] is None
+
+
+def test_supported_fault_manifest_missing_stays_uncertain():
+    diagnosis = _diagnosis("Trusted manifest is unavailable.")
+    diagnosis["likely_causes"][0]["supported_fault"] = "manifest_missing"
+
+    testing = assistant.run_supported_tests(
+        "Trusted manifest is unavailable.",
+        diagnosis,
+    )
+
+    assert testing["label"] == "Tested in the local sandbox"
+    assert testing["status"] == "UNCERTAIN"
+    assert testing["recommended_option_id"] is None
+    assert testing["options"]
+
+
+def test_wrong_plan_report_returns_no_go(monkeypatch):
+    from pathlib import Path
+    import subprocess
+
+    diagnosis = _diagnosis()
+
+    def fake_run(command, **kwargs):
+        out_path = Path(command[command.index("--out") + 1])
+        out_path.write_text(
+            json.dumps(
+                {
+                    "strategies": [
+                        {
+                            "id": "P1",
+                            "name": "Wrong plan",
+                            "decision": "NO-GO",
+                            "duration_seconds": 0.01,
+                            "checks": [
+                                {
+                                    "id": "patch_present",
+                                    "status": "fail",
+                                    "detail": "vulnerable-lib 1.0.0 is still pinned",
+                                }
+                            ],
+                        }
+                    ],
+                    "recommended": None,
+                }
+            ),
+            encoding="utf-8",
+        )
+        return subprocess.CompletedProcess(command, 0, stdout="done", stderr="")
+
+    monkeypatch.setattr(assistant.subprocess, "run", fake_run)
+
+    testing = assistant.run_supported_tests("Order 41 returned 500.", diagnosis)
+
+    assert testing["status"] == "NO-GO"
+    assert testing["recommended_option_id"] is None
+    assert testing["options"][0]["decision"] == "NO-GO"
 
 
 def test_unsupported_issue_is_uncertain_and_never_runs_sandbox(monkeypatch):

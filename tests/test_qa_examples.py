@@ -187,10 +187,6 @@ def test_qa_broken_non_utf8_file_warns_and_records_not_checked():
     )
 
 
-@pytest.mark.xfail(
-    reason="BUG-1 in docs/PREP_BUGS.md: _NEGATION_PREFIX matches .0. in IPv4 addresses like 10.0.0.5",
-    strict=True,
-)
 def test_qa_bug_ipv4_zero_octet_suppresses_failed_login():
     log = (
         b"2026-01-20T10:00:01Z WARN 10.0.0.5 failed login for user qa-alice\n"
@@ -204,10 +200,6 @@ def test_qa_bug_ipv4_zero_octet_suppresses_failed_login():
     assert len(result["findings"]) == 1
 
 
-@pytest.mark.xfail(
-    reason="BUG-1 in docs/PREP_BUGS.md: _NEGATION_SUFFIX matches 'not found' in 'failed login: user not found'",
-    strict=True,
-)
 def test_qa_bug_user_not_found_suppresses_failed_login():
     log = (
         b"2026-01-20T10:00:01Z WARN failed login for qa-alice: user not found\n"
@@ -221,10 +213,6 @@ def test_qa_bug_user_not_found_suppresses_failed_login():
     assert len(result["findings"]) == 1
 
 
-@pytest.mark.xfail(
-    reason="BUG-2 in docs/PREP_BUGS.md: empty packages {} in lockfile v2 skips dependencies fallback",
-    strict=True,
-)
 def test_qa_bug_lockfile_v2_empty_packages_skips_dependencies():
     payload = (
         b'{"name": "app", "lockfileVersion": 2, "packages": {}, '
@@ -238,10 +226,6 @@ def test_qa_bug_lockfile_v2_empty_packages_skips_dependencies():
     assert len(result["findings"]) == 1
 
 
-@pytest.mark.xfail(
-    reason="BUG-3 in docs/PREP_BUGS.md: invalid/truncated package-lock.json is still added to checked_files",
-    strict=True,
-)
 def test_qa_bug_truncated_package_lock_marked_checked():
     result = detector.detect_uploaded_files(
         [("package-lock.json", b'{"name": "app", "packages": {')],

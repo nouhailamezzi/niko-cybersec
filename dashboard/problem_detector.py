@@ -72,7 +72,11 @@ _NEGATION_SUBJECT = re.compile(
     re.IGNORECASE,
 )
 _NEGATION_PREFIX = re.compile(
-    r"\b(?:no|none|not|without|never|zero|negative|0)\b",
+    r"(?:\b(?:no|none|not|without|never|zero|negative)\b|(?<![.\w:/=-])0(?![.\w:/-]))",
+    re.IGNORECASE,
+)
+_USER_NOT_FOUND = re.compile(
+    r"\b(?:user(?:name)?|account)\s+not\s+found\b",
     re.IGNORECASE,
 )
 _NEGATION_SUFFIX = re.compile(
@@ -131,10 +135,12 @@ def _finding(
 def _is_negated_or_healthy(line: str) -> bool:
     if _HEALTHY_LINE.search(line):
         return True
-    subjects = list(_NEGATION_SUBJECT.finditer(line))
+    # Preserve real auth/error lines that include "user not found" as a failure reason.
+    sanitized = _USER_NOT_FOUND.sub("user missing", line)
+    subjects = list(_NEGATION_SUBJECT.finditer(sanitized))
     for subject in subjects:
-        before = line[max(0, subject.start() - 60) : subject.start()]
-        after = line[subject.end() : subject.end() + 60]
+        before = sanitized[max(0, subject.start() - 60) : subject.start()]
+        after = sanitized[subject.end() : subject.end() + 60]
         if _NEGATION_PREFIX.search(before) or _NEGATION_SUFFIX.search(after):
             return True
     return False
@@ -333,10 +339,13 @@ def _package_lock_entries(filename: str, text: str) -> tuple[list[dict[str, Any]
                     "evidence": f"{package_name}@{version}",
                 }
             )
-        return packages, not_checked
+        if packages:
+            return packages, not_checked
 
     dependencies = lockfile.get("dependencies")
     if not isinstance(dependencies, dict):
+        if isinstance(package_records, dict):
+            return packages, not_checked
         return packages, ["package-lock.json has no supported packages or dependencies section."]
 
     cursor = 0
@@ -639,24 +648,26 @@ def detect_uploaded_files(
             not_checked.append(f"{filename} was not checked because it could not be decoded.")
             continue
 
-        checked_files.append(filename)
         basename = filename.lower()
         if basename == "requirements.txt":
+            checked_files.append(filename)
             dependency_files_seen += 1
             parsed, skipped = _parse_requirements(filename, text)
             packages.extend(parsed)
             not_checked.extend(skipped)
         elif basename == "package-lock.json":
-            dependency_files_seen += 1
             try:
                 parsed, skipped = _package_lock_entries(filename, text)
             except ValueError as exc:
                 warnings.append(str(exc))
                 not_checked.append(f"{filename} was not checked because it is invalid JSON.")
             else:
+                checked_files.append(filename)
+                dependency_files_seen += 1
                 packages.extend(parsed)
                 not_checked.extend(skipped)
         elif Path(filename).suffix.lower() in {".log", ".txt", ".json", ".jsonl", ".out"}:
+            checked_files.append(filename)
             log_files_seen += 1
             findings.extend(_log_findings(filename, text))
         else:

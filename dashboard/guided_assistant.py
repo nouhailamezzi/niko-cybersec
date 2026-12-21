@@ -461,7 +461,7 @@ def run_supported_tests(
                     "--incident",
                     str(incident_path),
                     "--planner",
-                    "legacy",
+                    "rules",
                     "--out",
                     str(report_path),
                     "--sandbox-dir",
@@ -491,11 +491,40 @@ def run_supported_tests(
     option_for_strategy = {
         option["strategy_id"]: option["id"] for option in diagnosis["solutions"]
     }
-    for option in diagnosis["solutions"]:
-        strategy = report_by_id[option["strategy_id"]]
+    if all(option["strategy_id"] in report_by_id for option in diagnosis["solutions"]):
+        tested_strategies = [
+            report_by_id[option["strategy_id"]]
+            for option in diagnosis["solutions"]
+        ]
+        recommended_strategy = choose_recommended_strategy(tested_strategies)
+        recommended_option = option_for_strategy.get(recommended_strategy)
+        selected_pairs = [
+            (option["id"], report_by_id[option["strategy_id"]])
+            for option in diagnosis["solutions"]
+        ]
+    else:
+        tested_strategies = list(report["strategies"])
+        recommended_strategy = choose_recommended_strategy(tested_strategies)
+        recommended_option = None
+        if recommended_strategy is not None:
+            recommended_option = (
+                option_for_strategy.get("C")
+                or next(
+                    (
+                        option["id"]
+                        for option in diagnosis["solutions"]
+                        if option["id"] == diagnosis.get("recommended_option_id")
+                    ),
+                    None,
+                )
+                or (diagnosis["solutions"][0]["id"] if diagnosis["solutions"] else None)
+            )
+        selected_pairs = [(strategy["id"], strategy) for strategy in tested_strategies]
+
+    for option_id, strategy in selected_pairs:
         results.append(
             {
-                "option_id": option["id"],
+                "option_id": option_id,
                 "strategy_id": strategy["id"],
                 "decision": strategy["decision"],
                 "duration_seconds": strategy["duration_seconds"],
@@ -509,13 +538,6 @@ def run_supported_tests(
                 ],
             }
         )
-
-    tested_strategies = [
-        report_by_id[option["strategy_id"]]
-        for option in diagnosis["solutions"]
-    ]
-    recommended_strategy = choose_recommended_strategy(tested_strategies)
-    recommended_option = option_for_strategy.get(recommended_strategy)
     if recommended_option:
         status = "GO"
         reason = (

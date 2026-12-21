@@ -242,8 +242,69 @@ def test_invalid_manifest_does_not_block_log_checks_and_limits_are_reported():
     )
 
     assert any(item["file"] == "service.log" for item in result["findings"])
+    assert "package-lock.json" not in result["checked_files"]
+    assert "service.log" in result["checked_files"]
     assert any("package-lock.json is not valid JSON" in item for item in result["warnings"])
+    assert any(
+        "package-lock.json was not checked because it is invalid JSON" in item
+        for item in result["not_checked"]
+    )
     assert any("large.log was not checked" in item for item in result["not_checked"])
+
+
+def test_negation_does_not_suppress_ipv4_zero_octet_or_user_not_found():
+    log = (
+        b"2026-01-20T10:00:01Z WARN 10.0.0.5 failed login for qa-alice\n"
+        b"2026-01-20T10:00:02Z WARN failed login for qa-bob: user not found\n"
+        b"2026-01-20T10:00:03Z WARN user not found: authentication failed for qa-carol\n"
+        b"2026-01-20T10:00:04Z ERROR 10.0.0.5 GET /orders returned 500: user not found\n"
+        b"2026-01-20T10:00:05Z INFO 0 failed login attempts were found\n"
+        b"2026-01-20T10:00:06Z INFO database corruption not found\n"
+    )
+    result = detector.detect_uploaded_files(
+        [("auth.log", log)],
+        osv_query=lambda queries: [{"vulns": []} for _ in queries],
+    )
+
+    by_source = {item["source"]: item for item in result["findings"]}
+    assert "Fixed log rule: repeated failed logins" in by_source
+    assert (
+        by_source["Fixed log rule: repeated failed logins"]["problem"]
+        == "3 failed login or authentication events were logged."
+    )
+    assert "Fixed log rule: server errors" in by_source
+    assert by_source["Fixed log rule: server errors"]["line"] == 4
+    assert "Fixed log rule: database corruption" not in by_source
+
+
+def test_package_lock_empty_packages_falls_back_to_dependencies():
+    payload = json.dumps(
+        {
+            "name": "v2-app",
+            "lockfileVersion": 2,
+            "packages": {},
+            "dependencies": {
+                "lodash": {"version": "4.17.15"},
+            },
+        },
+        indent=2,
+    ).encode("utf-8")
+
+    result = detector.detect_uploaded_files(
+        [("package-lock.json", payload)],
+        osv_query=lambda queries: [{"vulns": [{"id": "OSV-LODASH-1"}]} for _ in queries],
+        osv_vulnerability_query=lambda vid: {
+            "id": vid,
+            "summary": "Prototype pollution",
+            "database_specific": {"severity": "HIGH"},
+            "affected": [{"ranges": [{"events": [{"fixed": "4.17.21"}]}]}],
+        },
+    )
+
+    assert result["checked_files"] == ["package-lock.json"]
+    assert len(result["findings"]) == 1
+    assert result["findings"][0]["source"] == "OSV: OSV-LODASH-1"
+    assert result["findings"][0]["fixed_version"] == "4.17.21"
 
 
 def test_range_only_requirements_are_listed_as_not_checked():
