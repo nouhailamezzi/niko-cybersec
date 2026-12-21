@@ -27,8 +27,8 @@ Action: Open the dashboard and show the incident input form.
 
 **0:10–0:55 · Incident input and decision**
 
-Action: Enter an incident title and description, choose the `vulnerable_restore` fault, click **Run incident**, and read the strategy cards.
-**Narration:** I enter an incident and select a fault from the fixed list. The description is only a label; it is never executed or interpreted. NIKO runs real recovery checks, then its fixed rules produce the decision. I review that evidence before deciding what to do.
+Action: Use **Quick examples** to fill the form, or enter an incident title and description; choose the `vulnerable_restore` fault, click **Run incident**, and read the strategy cards.
+**Narration:** I can type an incident label or start from a quick example, then select faults from the fixed list. The description is only a label; it is never executed or interpreted. NIKO runs real recovery checks, then its fixed rules produce the decision. I review that evidence before deciding what to do.
 
 **0:55–1:20 · Restore-point selector**
 

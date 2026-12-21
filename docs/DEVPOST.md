@@ -10,7 +10,7 @@ After an incident, “the service is up” is not enough. Recovery can bring bac
 
 NIKO runs three deterministic recovery strategies in an isolated local sandbox and evaluates service health, patch status, transaction integrity, access policies, a trusted manifest, and recovery objectives. It reports `GO`, `NO-GO`, `RESTRICTED`, or `UNCERTAIN`; missing evidence is not treated as a pass.
 
-The dashboard lets a user describe an incident and select fault injections from a fixed list. Title and description are labels only; fixed decision rules evaluate the checks produced by the selected faults. Quick examples include the six named scenarios. Users can inspect seeded restore points and tested package-version options, visualize modeled failure propagation, review additional inventory and continuity sections, and save a justified human decision.
+The dashboard lets a user enter an incident label, select faults from a fixed list, and set recovery objectives. Free text is never executed or interpreted; fixed decision rules evaluate the real checks produced by the selected faults. Quick examples fill the form from the six named scenarios. Users can inspect seeded restore points and tested package-version options, visualize modeled failure propagation, review additional inventory and continuity sections, download Markdown reports and runbooks, and save a justified human decision.
 
 Optional Gemini explanations are constrained to evidence in the report and cannot change the deterministic decision. When no key is configured or a request fails, an offline template is used.
 
