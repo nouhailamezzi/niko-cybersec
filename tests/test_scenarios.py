@@ -222,12 +222,26 @@ def test_cli_list_scenarios_and_run(tmp_path: Path, capsys: pytest.CaptureFixtur
 def test_named_scenario_decisions_are_preserved(
     tmp_path: Path, scenario_name: str, expected_c: str
 ) -> None:
-    report = run_scenario(
-        scenario_name,
-        sandbox_dir=tmp_path / scenario_name,
-        hmac_key=TEST_HMAC_KEY,
+    report_path = tmp_path / f"{scenario_name}.json"
+    exit_code = cli_main(
+        [
+            "run",
+            "--scenario",
+            scenario_name,
+            "--planner",
+            "legacy",
+            "--out",
+            str(report_path),
+            "--sandbox-dir",
+            str(tmp_path / f"{scenario_name}-sandbox"),
+        ]
     )
-    assert _strategy_map(report)["C"]["decision"] == expected_c
+
+    assert exit_code == 0
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert {
+        strategy["id"]: strategy["decision"] for strategy in report["strategies"]
+    } == {"A": "NO-GO", "B": "NO-GO", "C": expected_c}
 
 
 @pytest.mark.parametrize(

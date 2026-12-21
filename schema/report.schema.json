@@ -107,6 +107,12 @@
       "type": "boolean",
       "const": true,
       "description": "Always true: GO only means configured checks passed; a human decides."
+    },
+    "repair_rounds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Number of bounded planner repair rounds performed."
     }
   },
   "$defs": {
@@ -531,6 +537,49 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "source": {
+          "type": "string",
+          "enum": ["ai", "rules", "cache"]
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["action", "params"],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "restore_snapshot",
+                  "replay_journal",
+                  "patch_dependency",
+                  "restore_policies"
+                ]
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "step_log": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["action", "result", "seconds"],
+            "properties": {
+              "action": {"type": "string", "minLength": 1},
+              "result": {"type": "string"},
+              "seconds": {"type": "number", "minimum": 0}
+            }
           }
         }
       }

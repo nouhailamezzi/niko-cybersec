@@ -131,6 +131,53 @@ def _disable_policy(db_path: Path, endpoint: str) -> bool:
     return changed
 
 
+def restore_snapshot_files(
+    layout: SandboxLayout,
+    snapshot_id: str,
+    db_path: Path,
+    lockfile_path: Path,
+) -> None:
+    """Copy one of the sandbox's fixed snapshots into a strategy workspace."""
+    snapshot_paths = {
+        "snapshot_latest": (layout.snapshot_latest_db, layout.snapshot_latest_lockfile),
+        "snapshot_old": (layout.snapshot_old_db, layout.snapshot_old_lockfile),
+    }
+    if snapshot_id not in snapshot_paths:
+        raise ValueError(f"Unknown snapshot '{snapshot_id}'")
+    source_db, source_lockfile = snapshot_paths[snapshot_id]
+    shutil.copy2(source_db, db_path)
+    shutil.copy2(source_lockfile, lockfile_path)
+
+
+def restore_baseline_policies(
+    db_path: Path,
+    policy_baseline_path: Path = POLICY_BASELINE_PATH,
+) -> None:
+    """Replace recovered database policies with the configured baseline."""
+    replace_policies(db_path, load_policy_baseline(policy_baseline_path))
+
+
+def inject_incompatible_patch_fault(
+    sandbox_root: Path,
+    workspace_dir: Path,
+    fixed_version: str,
+) -> None:
+    fault_file = ensure_within_dir(workspace_dir / "runtime_fault.json", sandbox_root)
+    fault_file.write_text(
+        json.dumps(
+            {
+                "incompatible_patch": True,
+                "reason": (
+                    f"vulnerable-lib {fixed_version} introduced incompatible API change; "
+                    "shop failed /health"
+                ),
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+
 def _prepare_strategy_dir(layout: SandboxLayout, strategy_id: str) -> tuple[Path, Path, Path]:
     ws = ensure_within_dir(layout.runs_dir / f"strategy_{strategy_id}", layout.root)
     if ws.exists():
@@ -153,9 +200,8 @@ def execute_strategy_a(
     actions: list[str] = []
 
     t0 = time.perf_counter()
-    shutil.copy2(layout.snapshot_latest_db, db_path)
+    restore_snapshot_files(layout, "snapshot_latest", db_path, lockfile_path)
     actions.append("restored snapshot_latest/shop.db")
-    shutil.copy2(layout.snapshot_latest_lockfile, lockfile_path)
     actions.append("restored snapshot_latest/requirements.lock (unpatched)")
     if slow:
         time.sleep(SLOW_DELAYS_SECONDS["A"])
@@ -187,9 +233,8 @@ def execute_strategy_b(
     actions: list[str] = []
 
     t0 = time.perf_counter()
-    shutil.copy2(layout.snapshot_old_db, db_path)
+    restore_snapshot_files(layout, "snapshot_old", db_path, lockfile_path)
     actions.append("restored snapshot_old/shop.db")
-    shutil.copy2(layout.snapshot_old_lockfile, lockfile_path)
     patched_packages = patch_vulnerable_packages(lockfile_path, advisories_path)
     actions.extend(f"patched {package} to {version}" for package, version in patched_packages)
     _disable_policy(db_path, "/admin/export")
@@ -223,8 +268,6 @@ def execute_strategy_c(
     ws, db_path, lockfile_path = _prepare_strategy_dir(layout, "C")
     actions: list[str] = []
     fixed_version = _load_fixed_version(advisories_path, "vulnerable-lib")
-    baseline_policies = load_policy_baseline(policy_baseline_path)
-
     manifest_path = layout.manifest_path
     if active_faults.manifest_missing:
         manifest_path = ensure_within_dir(ws / "missing_manifest.json", layout.root)
@@ -233,7 +276,7 @@ def execute_strategy_c(
         actions.append("fault injected: trusted manifest missing for verification")
 
     t0 = time.perf_counter()
-    shutil.copy2(layout.snapshot_old_db, db_path)
+    restore_snapshot_files(layout, "snapshot_old", db_path, lockfile_path)
     actions.append("restored snapshot_old/shop.db")
 
     replayed = _replay_journal(
@@ -248,7 +291,6 @@ def execute_strategy_c(
     else:
         actions.append(f"replayed {replayed} journal records")
 
-    shutil.copy2(layout.snapshot_old_lockfile, lockfile_path)
     if active_faults.vulnerable_restore:
         actions.append("fault injected: lockfile remained on vulnerable version")
     else:
@@ -258,20 +300,10 @@ def execute_strategy_c(
         )
 
     if active_faults.incompatible_patch:
-        fault_file = ensure_within_dir(ws / "runtime_fault.json", layout.root)
-        fault_file.write_text(
-            json.dumps(
-                {
-                    "incompatible_patch": True,
-                    "reason": f"vulnerable-lib {fixed_version} introduced incompatible API change; shop failed /health",
-                },
-                indent=2,
-            ),
-            encoding="utf-8",
-        )
+        inject_incompatible_patch_fault(layout.root, ws, fixed_version)
         actions.append("fault injected: incompatible patch breaks runtime health")
 
-    replace_policies(db_path, baseline_policies)
+    restore_baseline_policies(db_path, policy_baseline_path)
     actions.append("restored baseline access policies")
 
     if active_faults.disable_policy_endpoint:

@@ -13,7 +13,13 @@ from niko.config import (
     DEFAULT_SANDBOX_DIR,
 )
 from niko.incident_spec import load_incident_spec
-from niko.runner import default_report_path, list_scenarios, run_incident, run_scenario
+from niko.runner import (
+    default_report_path,
+    list_scenarios,
+    run_incident,
+    run_incident_with_planner,
+    run_scenario,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,6 +42,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--incident",
         type=Path,
         help="Path to a validated incident JSON spec.",
+    )
+    run_parser.add_argument(
+        "--planner",
+        choices=("ai", "rules", "legacy"),
+        default="legacy",
+        help="Incident treatment planner (default: legacy fixed strategies).",
     )
     run_parser.add_argument(
         "--out",
@@ -62,7 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--slow",
         action="store_true",
-        help="Add strategy-specific demo delays (about 3s for A, 12s for B, 25s for C).",
+        help="Add existing strategy delays (legacy planner only).",
     )
 
     subparsers.add_parser(
@@ -90,17 +102,29 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
+        if not args.incident and args.planner != "legacy":
+            print("Error: --planner ai|rules requires --incident.", file=sys.stderr)
+            return 1
 
         out_path = Path(args.out)
         sandbox_dir = Path(args.sandbox_dir)
         try:
             if args.incident:
-                report = run_incident(
-                    load_incident_spec(args.incident),
-                    sandbox_dir=sandbox_dir,
-                    out_path=out_path,
-                    slow=args.slow,
-                )
+                incident = load_incident_spec(args.incident)
+                if args.planner == "legacy":
+                    report = run_incident(
+                        incident,
+                        sandbox_dir=sandbox_dir,
+                        out_path=out_path,
+                        slow=args.slow,
+                    )
+                else:
+                    report = run_incident_with_planner(
+                        incident,
+                        planner=args.planner,
+                        sandbox_dir=sandbox_dir,
+                        out_path=out_path,
+                    )
             else:
                 report = run_scenario(
                     args.scenario or "default",

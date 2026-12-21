@@ -27,8 +27,13 @@ from niko.constraints import build_rollback_plan, constraints_report, load_const
 from niko.decision import choose_recommended_strategy, evaluate_strategy_decision
 from niko.incident import simulate_ransomware_incident
 from niko.incident_spec import FAULT_DESCRIPTIONS, validate_incident_spec
+from niko.executor import execute_plan
 from niko.impact import build_impact
+from niko.observe import build_observation
+from niko.plan_validation import validate_plan_candidates
+from niko.planner import plan_with_ai
 from niko.restore_points import build_restore_points
+from niko.rules_planner import build_rule_plans
 from niko.sbom import build_sbom
 from niko.schema_validation import validate_report
 from niko.shop.seed import (
@@ -255,15 +260,7 @@ def run_incident(
         unknown = ", ".join(sorted(selected_faults.difference(FAULT_DESCRIPTIONS)))
         raise ValueError(f"Invalid incident spec: unknown fault(s): {unknown}")
 
-    strategy_faults = StrategyFaults(
-        incompatible_patch="incompatible_patch" in selected_faults,
-        vulnerable_restore="vulnerable_restore" in selected_faults,
-        drop_recent_confirmed=5 if "missing_transactions" in selected_faults else 0,
-        disable_policy_endpoint=(
-            "/admin/export" if "policy_disabled" in selected_faults else None
-        ),
-        manifest_missing="manifest_missing" in selected_faults,
-    )
+    strategy_faults = _strategy_faults_for(selected_faults)
     spec = ScenarioSpec(
         name="incident",
         description="A user-submitted incident using fixed-list simulated faults.",
@@ -290,6 +287,154 @@ def run_incident(
         missing_orders_in_old_snapshot=normalized["missing_orders_in_old_snapshot"],
         incident=report_incident,
     )
+
+
+def _strategy_faults_for(selected_faults: set[str]) -> StrategyFaults:
+    return StrategyFaults(
+        incompatible_patch="incompatible_patch" in selected_faults,
+        vulnerable_restore="vulnerable_restore" in selected_faults,
+        drop_recent_confirmed=5 if "missing_transactions" in selected_faults else 0,
+        disable_policy_endpoint=(
+            "/admin/export" if "policy_disabled" in selected_faults else None
+        ),
+        manifest_missing="manifest_missing" in selected_faults,
+    )
+
+
+def run_incident_with_planner(
+    incident: dict[str, Any],
+    *,
+    planner: str,
+    sandbox_dir: Path = DEFAULT_SANDBOX_DIR,
+    out_path: Path | None = None,
+    hmac_key: str | None = None,
+    advisories_path: Path = ADVISORIES_PATH,
+    policy_baseline_path: Path = POLICY_BASELINE_PATH,
+    schema_path: Path = REPORT_SCHEMA_PATH,
+) -> dict[str, Any]:
+    """Execute and judge AI- or rules-proposed plans without changing legacy strategies."""
+    if planner not in {"ai", "rules"}:
+        raise ValueError("Planner must be 'ai' or 'rules' for planned incident treatment.")
+    normalized = validate_incident_spec(incident)
+    selected_faults = set(normalized["faults"])
+    unknown_faults = selected_faults.difference(FAULT_DESCRIPTIONS)
+    if unknown_faults:
+        raise ValueError(
+            "Invalid incident spec: unknown fault(s): "
+            + ", ".join(sorted(unknown_faults))
+        )
+
+    key = get_hmac_key(hmac_key)
+    layout = seed_sandbox(
+        sandbox_dir=sandbox_dir,
+        hmac_key=key,
+        policy_baseline_path=policy_baseline_path,
+        clean=True,
+        missing_orders_in_old_snapshot=normalized["missing_orders_in_old_snapshot"],
+    )
+    simulate_ransomware_incident(layout)
+    observation = build_observation(
+        layout,
+        hmac_key=key,
+        incident_faults=normalized["faults"],
+        advisories_path=advisories_path,
+        policy_baseline_path=policy_baseline_path,
+    )
+    thresholds = {
+        "rto_seconds": float(normalized["rto_seconds"]),
+        "rpo_seconds": float(normalized["rpo_seconds"]),
+    }
+
+    if planner == "ai":
+        plans, source = plan_with_ai(normalized, observation)
+    else:
+        plans = validate_plan_candidates(
+            build_rule_plans(normalized, observation),
+            observation,
+        )
+        source = "rules"
+    if not plans:
+        raise RuntimeError("The selected planner produced no valid recovery plans.")
+
+    strategy_faults = _strategy_faults_for(selected_faults)
+    strategy_reports: list[dict[str, Any]] = []
+    for index, plan in enumerate(plans, start=1):
+        strategy_reports.append(
+            execute_plan(
+                plan,
+                plan_id=f"P{index}",
+                source=source,
+                layout=layout,
+                hmac_key=key,
+                rto_seconds=thresholds["rto_seconds"],
+                rpo_seconds=thresholds["rpo_seconds"],
+                faults=strategy_faults,
+                advisories_path=advisories_path,
+                policy_baseline_path=policy_baseline_path,
+            )
+        )
+
+    repair_rounds = 0
+    if not any(item["decision"] == "GO" for item in strategy_reports):
+        failed_evidence = [
+            {"id": check["id"], "status": check["status"]}
+            for item in strategy_reports
+            for check in item["checks"]
+            if check["status"] != "pass"
+        ]
+        if planner == "ai":
+            revised_plans, revised_source = plan_with_ai(
+                normalized,
+                observation,
+                failed_checks=failed_evidence,
+                max_candidates=1,
+            )
+        else:
+            revised_plans = validate_plan_candidates(
+                build_rule_plans(normalized, observation, failed_evidence),
+                observation,
+                max_candidates=1,
+            )
+            revised_source = "rules"
+        if revised_plans:
+            strategy_reports.append(
+                execute_plan(
+                    revised_plans[0],
+                    plan_id=f"P{len(strategy_reports) + 1}",
+                    source=revised_source,
+                    layout=layout,
+                    hmac_key=key,
+                    rto_seconds=thresholds["rto_seconds"],
+                    rpo_seconds=thresholds["rpo_seconds"],
+                    faults=strategy_faults,
+                    advisories_path=advisories_path,
+                    policy_baseline_path=policy_baseline_path,
+                )
+            )
+            repair_rounds = 1
+
+    report: dict[str, Any] = {
+        "scenario": "incident",
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "rto_seconds": thresholds["rto_seconds"],
+        "rpo_seconds": thresholds["rpo_seconds"],
+        "timing_mode": "real",
+        "strategies": strategy_reports,
+        "recommended": choose_recommended_strategy(strategy_reports),
+        "human_approval_required": True,
+        "incident": {
+            "title": normalized["title"],
+            "description": normalized["description"],
+            "faults": normalized["faults"],
+            **thresholds,
+        },
+        "repair_rounds": repair_rounds,
+    }
+    validate_report(report, schema_path=schema_path)
+    if out_path is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
 
 
 def default_report_path() -> Path:
