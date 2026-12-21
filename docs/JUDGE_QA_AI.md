@@ -1,21 +1,28 @@
-# Planned AI planner — Judge Q&A
+# Guided Assistant — Judge Q&A
 
-**To verify against `feature/ai-planner`.** These answers describe the intended design, not a claim that the planner is implemented or validated on this branch.
+1. **What is the main flow?**
+   A user describes a problem, reviews a structured diagnosis and solution options, sees whether supported options were tested, approves an option with a justification, then receives a human-executed guide and a downloadable report.
 
-1. **What does the AI planner do?**
-   It proposes a plan using only a fixed list of allowed recovery actions.
+2. **Can the assistant treat a likely cause as confirmed?**
+   No. Causes are labeled unconfirmed hypotheses. Evidence excerpts must match the redacted user text, and missing information and a manual read-only check are shown.
 
-2. **Does AI decide whether recovery is safe?**
-   No. Fixed deterministic rules evaluate the checks and decide the recovery status.
+3. **What does Gemini receive?**
+   User text is limited to 12,000 characters. Common password/key assignments, bearer tokens, private-key blocks, known key formats, and email addresses are masked before the request.
 
-3. **Can the planner execute free-text instructions?**
-   No. User text is treated as input for interpretation only; it is never executed as a command or action.
+4. **How are solution options tested?**
+   An evidenced mapping to one of the fixed supported faults triggers the existing A/B/C strategies in the local sandbox. Existing checks and fixed rules determine results and any tested recommendation. AI solution text is never executed.
 
-4. **What if the AI service is unavailable?**
-   A deterministic rules planner provides the fallback plan.
+5. **What if the issue has no supported mapping?**
+   Options are labeled **AI advice, not tested**, the status is `UNCERTAIN`, and no test-based recommendation is made.
 
-5. **How is the AI proposal kept within scope?**
-   The proposed plan must select from predefined actions and be checked against the fixed rules before it is shown.
+6. **Can the assistant provide a change checklist before approval?**
+   No. The user must select an option and provide a justification first. The guide then covers backups, changes, expected results, verification, and rollback.
 
-6. **Can the AI override a failed or missing check?**
-   No. A suggestion cannot turn a failed or unverified check into a pass or change the rules-based decision.
+7. **Can the chat change a result or approve a change?**
+   No. Chat responses are schema-validated and constrained to current findings, test results, approval, and the approved guide. The app does not execute chat, guide, or diagnosis text.
+
+8. **What happens when Gemini is unavailable or responds incorrectly?**
+   The guided flow displays a clear error without crashing. The existing fixed-strategy dashboard remains available separately.
+
+9. **Has live Gemini output been tested?**
+   No. Tests mock success, malformed output, quota/network errors, missing keys, redaction, approval gating, and sandbox behavior. No live request with a real key was made.

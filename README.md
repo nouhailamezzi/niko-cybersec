@@ -25,11 +25,15 @@ Start the dashboard from the repository root:
 .\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
 ```
 
-The dashboard starts with **Describe the incident**: enter a title and description, choose fixed-list faults, set recovery objectives and the old-snapshot order gap, then select **Run incident**. Quick examples fill the form from the six named scenarios. The title and description are labels only; they are never executed or used to make decisions. A fault-suggestion button can propose values from the same fixed list; suggestions require explicit confirmation. Each dashboard run uses isolated temporary spec, report, and sandbox paths. **Slow legacy demo mode** is available only for fixed strategies A, B, and C; it passes `--slow` to add about 3, 12, and 25 seconds, respectively. Without it, there are no added sleeps. Slow-mode durations include these simulated waits as well as the real local work.
+The dashboard opens on a guided troubleshooting flow: describe a problem and optionally paste logs or research (up to 12,000 characters). Before Gemini receives text, the app masks common passwords, keys, bearer tokens, private-key blocks, and email addresses. Gemini returns schema-validated likely causes, exact evidence excerpts, missing information, read-only checks, and two or three high-level options. Causes stay labeled **unconfirmed**. When a cause maps to an evidenced fixed fault, NIKO tests the mapped existing strategies in the sandbox and displays their checks and fixed-rule results; otherwise options are labeled **AI advice, not tested** and the status is `UNCERTAIN`. The AI does not choose a tested recommendation or change decisions.
+
+The user must select an option and provide a justification before the checklist or Gemini chat becomes available. The chat is limited to the current findings, test results, approval, and approved guide. AI text is never executed. A downloadable security report includes redacted input, findings, options, testing, approval, guide, and conversation. If Gemini is not configured or returns an error, the app reports that clearly and the existing fixed-strategy dashboard remains available under **Open existing fixed-strategy dashboard**.
+
+The existing dashboard supports the six named scenarios, fixed-list faults, recovery objectives, treatment selection, and report/runbook downloads. Quick examples fill the incident form. **Slow legacy demo mode** is available only for fixed strategies A, B, and C; it passes `--slow` to add about 3, 12, and 25 seconds, respectively. Without it, there are no added sleeps.
 
 ## What is real and what is simulated
 
-The incident is a display label plus selections from a fixed fault list; free text is not executed or interpreted. The simulation changes only local sandbox files; no malware runs and no external or customer system is accessed. Recovery operations execute for real on local sandbox copies: snapshots are restored, the JSONL transaction journal is replayed, lockfiles are patched using the project's synthetic advisory data, and access policies are restored. Health, transaction-integrity, manifest, and other configured checks are executed against those copies, and fixed decision rules evaluate their results. In AI-planner treatment, AI proposes plans using only the fixed recovery-action library; each plan runs in its own sandbox copy and is judged by the existing checks and fixed rules. The rules planner is the fallback when AI is unavailable or returns invalid output. Free text is never executed, and AI does not decide GO or NO-GO.
+Guided input is untrusted text used to form hypotheses; it is not executed. Only validated fixed fault identifiers affect the simulation. The simulation changes only local sandbox files; no malware runs and no external or customer system is accessed. Recovery operations execute for real on local sandbox copies: snapshots are restored, the JSONL transaction journal is replayed, lockfiles are patched using the project's synthetic advisory data, and access policies are restored. Health, transaction-integrity, manifest, and other configured checks are executed against those copies, and fixed decision rules evaluate their results. In AI-planner treatment, AI proposes plans using only the fixed recovery-action library; each plan runs in its own sandbox copy and is judged by the existing checks and fixed rules. The rules planner is the fallback when AI is unavailable or returns invalid output. AI never decides GO or NO-GO.
 
 The application and its demo data are local. Advisory examples, restore-point ages, injected faults, and the sample npm inventory are synthetic; the npm sample is analyzed, not installed. Strategy decisions are deterministic. `GO` means only that configured checks passed, not that a real production recovery is safe.
 
@@ -43,8 +47,9 @@ The dashboard includes:
 - An impact graph with local failure simulation, plus derived business-service continuity.
 - AST-based dependency drift and informational authorization-test results.
 - A required human approval justification, saved with the report hash and timestamp.
+- Guided troubleshooting with schema-validated diagnosis, fixed-strategy sandbox testing when a supported fault is evidenced, approval-gated guide/chat, and a redacted security report.
 - AI planner, deterministic rules planner, or the legacy fixed strategies A/B/C. Planner reports include their validated steps, provenance, rationale, and measured step timings.
-- Optional evidence-constrained Gemini explanations. Without a configured `GEMINI_API_KEY`, or when the service is unavailable, the deterministic template is used. Live AI planner output has not been tested with a real key.
+- Optional evidence-constrained Gemini explanations. Without a configured `GEMINI_API_KEY`, or when the service is unavailable, the deterministic template is used. Live Gemini diagnosis and chat output have not been tested with a real key.
 - Markdown decision-report and recovery-runbook downloads.
 
 Optional report sections remain optional in the schema so older reports continue to validate. See [SPEC_V2.md](SPEC_V2.md) for the shapes.
@@ -53,6 +58,6 @@ Optional report sections remain optional in the schema so older reports continue
 
 The scenarios are `default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, and `c_manifest_missing`. The default outcomes are A `NO-GO`, B `NO-GO`, and C `GO`. In `c_manifest_missing`, C is `UNCERTAIN` because trusted evidence is unavailable. The demo models one mini-shop and does not connect to production infrastructure.
 
-See the [Business Impact Analysis](docs/BIA.md) and [Judge Q&A](docs/JUDGE_QA.md) for the demo service mapping, thresholds, evidence, and limitations.
+See the [Business Impact Analysis](docs/BIA.md), [Judge Q&A](docs/JUDGE_QA.md), and [Guided Assistant Q&A](docs/JUDGE_QA_AI.md) for the demo service mapping, thresholds, evidence, and limitations.
 
 `NIKO_HMAC_KEY` may be set locally. When unset, the deterministic demo-only fallback documented in [DECISIONS.md](DECISIONS.md) is used; it is not a production secret. Never commit an API key.

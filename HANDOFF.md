@@ -2,12 +2,11 @@
 
 ## Current state
 
-- Active work is on `feature/ai-planner`; do not push to `main`, `feature/full`, or `feature/incident-input`.
-- The app accepts an incident label and fixed-list simulated faults. Free text is never executed.
-- AI can propose up to three plans from the fixed action library. Each plan runs in an isolated sandbox copy and is judged by the existing seven checks and fixed decision rules. The rules planner is the fallback; AI does not decide.
-- The legacy A/B/C strategies and six named scenarios remain available with their existing decision behavior.
-- Reports and the Markdown report/runbook can include plan provenance, rationale, steps, and measured step timings.
-- No live AI output has been tested with a real API key. Never print, log, or commit a key.
+- Active branch: `feature/guided-fix`.
+- The main dashboard is a guided defensive troubleshooting flow: bounded free-text input, masked before Gemini; schema-validated diagnosis; high-level options; sandbox tests for evidenced supported faults; human approval; an approval-gated guide/chat; and a redacted Markdown security report.
+- Causes are always presented as unconfirmed hypotheses. Only fixed fault identifiers and existing strategies are tested; the existing checks and decision rules are unchanged. Unsupported issues remain `UNCERTAIN` and are labeled **AI advice, not tested**.
+- AI output is never executed. The existing fixed-strategy dashboard remains available separately.
+- Live Gemini diagnosis and chat output have not been tested with a real key. Never print, log, or commit a key.
 
 ## Windows setup and run
 
@@ -17,26 +16,18 @@ From the repository root in PowerShell:
 & .\run_demo.ps1
 ```
 
-The script uses `.venv\Scripts\python.exe`, installs requirements if needed, runs the test suite, then executes the default legacy scenario with `--slow`.
-
-Run a legacy scenario or a planned incident:
+Start the dashboard in another PowerShell window:
 
 ```powershell
-.\.venv\Scripts\python.exe -m niko.cli list-scenarios
-.\.venv\Scripts\python.exe -m niko.cli run --scenario default --planner legacy --out reports/latest.json
-.\.venv\Scripts\python.exe -m niko.cli run --incident data/examples/c_vulnerable_restore.json --planner rules --out reports/latest.json
+.\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
 ```
 
-For AI-planner treatment, set `GEMINI_API_KEY` locally; `GEMINI_MODEL` optionally selects the model. If AI is unavailable or returns invalid output, the rules planner is used. Incident descriptions are labels, not executable instructions. See [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for the under-three-minute walkthrough.
+The guided assistant requires `GEMINI_API_KEY` for diagnosis, guide generation, and chat. If it is absent or a request fails, a clear message is shown and the fixed-strategy dashboard can still be opened. Inputs are limited to 12,000 characters; chat and approval justification are separately bounded. Common credentials and emails are masked before Gemini receives input.
 
-## Behavior and safety boundary
+## Safety and verification
 
-- Only fixed, validated actions can run: restore a snapshot, replay the journal, patch a package using an allowed mode, or restore policies. No shell or arbitrary command execution is available to plans.
-- Every plan runs in its own sandbox workspace. Step failures are logged as evidence rather than stopping the whole run.
-- The existing seven checks and fixed decision rules determine outcomes. A human remains responsible for recovery approval; `GO` is not production authorization.
-- Fault suggestions are limited to the fixed list and require explicit user confirmation before applying.
-
-## Verification
-
-- Full suite on the final code state: `128 passed in 84.02s`; output captured at `%TEMP%\niko-ai-planner-final-pytest-aec7b3bcbba144d8849548464177ca62.log`.
-- `run_demo.ps1` completed successfully: its suite reported `128 passed in 95.87s`, then the default legacy run reported A `NO-GO`, B `NO-GO`, C `GO`, recommended=C. Output captured at `%TEMP%\niko-ai-planner-run-demo-f99504bc9abd49a689600d281cd56919.log`.
+- Diagnosis evidence must quote the redacted input; likely causes remain unconfirmed.
+- Guided sandbox tests invoke only the existing CLI with fixed fault IDs and legacy strategies. The AI-provided prose is not passed as a command or action.
+- The assistant chat is available only after a human selects an option and provides a justification. Its guide is a checklist for human execution, not an automated change.
+- Full suite: **166 passed** using `.\.venv\Scripts\python.exe -m pytest -q`; output: `%TEMP%\niko-guided-fix-pytest.txt`.
+- `run_demo.ps1`: **passed**; it reran all 166 tests and the slow default scenario (`A=NO-GO`, `B=NO-GO`, `C=GO`, recommended `C`). Output: `%TEMP%\niko-guided-fix-run-demo.txt`.
