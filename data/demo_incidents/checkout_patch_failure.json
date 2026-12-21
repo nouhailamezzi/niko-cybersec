@@ -1,0 +1,10 @@
+{
+  "title": "Checkout unavailable after dependency patch",
+  "description": "During recovery validation, the updated checkout dependency causes the service health check to fail.",
+  "faults": [
+    "incompatible_patch"
+  ],
+  "rto_seconds": 90,
+  "rpo_seconds": 300,
+  "missing_orders_in_old_snapshot": 15
+}
