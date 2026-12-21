@@ -21,8 +21,8 @@
 7. **Does `GO` guarantee that production recovery is safe?**  
    No. `GO` means only that the configured checks passed for that report. A human approval is still required, and the demo does not perform production cutover.
 
-8. **How does this relate to existing backup and deployment tools?**  
-   NIKO demonstrates decision and evidence checks around a local recovery exercise. It is not a replacement for backup or deployment tooling, and it makes no claim that other tools lack recovery, validation, or safety features; their capabilities depend on the product and configuration.
+8. **Which capabilities are outside NIKO's current scope?**
+   NIKO evaluates a local sandbox recovery using deterministic checks and records a human decision. This MVP does not schedule backups, provision recovery infrastructure, or perform production cutover.
 
 9. **What would come next?**  
    A future version could add more recovery scenarios and carefully scoped integrations with real infrastructure, while keeping approvals and evidence review explicit. Those integrations and production controls are not implemented in this MVP.
