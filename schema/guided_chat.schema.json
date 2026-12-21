@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://niko-cybersec.local/schema/guided-chat.schema.json",
+  "title": "NIKO Guided Assistant Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer", "decision_changed", "approval_changed", "executed"],
+  "properties": {
+    "answer": {"type": "string", "minLength": 1, "maxLength": 4000},
+    "decision_changed": {"type": "boolean", "const": false},
+    "approval_changed": {"type": "boolean", "const": false},
+    "executed": {"type": "boolean", "const": false}
+  }
+}

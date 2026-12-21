@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://niko-cybersec.local/schema/approved-guide.schema.json",
+  "title": "NIKO Approved Human-Executed Guide",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scope", "backups", "steps"],
+  "properties": {
+    "scope": {"type": "string", "minLength": 1, "maxLength": 500},
+    "backups": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {"type": "string", "minLength": 1, "maxLength": 300}
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["change", "expected_result", "verification", "rollback"],
+        "properties": {
+          "change": {"type": "string", "minLength": 1, "maxLength": 500},
+          "expected_result": {"type": "string", "minLength": 1, "maxLength": 300},
+          "verification": {"type": "string", "minLength": 1, "maxLength": 400},
+          "rollback": {"type": "string", "minLength": 1, "maxLength": 400}
+        }
+      }
+    }
+  }
+}
