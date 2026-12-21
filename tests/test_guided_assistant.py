@@ -86,6 +86,27 @@ def test_user_input_is_bounded_and_required():
         assistant.prepare_user_text("x" * (assistant.MAX_INPUT_CHARS + 1))
 
 
+def test_selected_detector_evidence_is_redacted_before_diagnosis():
+    value = assistant.build_diagnosis_input(
+        "Checkout is failing.",
+        [
+            {
+                "severity": "High",
+                "status": "confirmed",
+                "problem": "A login event contains password=private-value.",
+                "file": "api.log",
+                "line": 4,
+                "source": "Fixed log rule",
+                "evidence": "failed login for sam@example.invalid password=private-value",
+            }
+        ],
+    )
+
+    assert "[REDACTED_EMAIL]" in value
+    assert "private-value" not in value
+    assert "api.log:4" in value
+
+
 def test_imported_logs_are_combined_with_source_names_and_bad_files_are_skipped():
     combined, warnings = assistant.combine_problem_input(
         "Checkout is failing.",
@@ -324,6 +345,24 @@ def test_chat_failure_is_clear_and_never_changes_decision(monkeypatch):
 def test_guided_markdown_report_contains_redacted_decision_approval_and_guide():
     case = {
         "input": "Contact [REDACTED_EMAIL] to review **recovery**.",
+        "detection": {
+            "source_used": "Local data/advisories.json (OSV API unavailable).",
+            "checked_files": ["requirements.txt"],
+            "nothing_detected": False,
+            "findings": [
+                {
+                    "problem": "vulnerable-lib 1.0.0 matches a local advisory.",
+                    "file": "requirements.txt",
+                    "line": 2,
+                    "severity": "Critical",
+                    "status": "confirmed",
+                    "source": "Local data/advisories.json",
+                    "evidence": "vulnerable-lib==1.0.0",
+                    "selected": True,
+                }
+            ],
+            "not_checked": ["Other log patterns were not checked."],
+        },
         "diagnosis": _diagnosis(),
         "testing": {
             "status": "GO",
@@ -374,7 +413,10 @@ def test_guided_markdown_report_contains_redacted_decision_approval_and_guide():
 
     assert "NIKO Guided Security Report" in markdown
     assert "REDACTED\\_EMAIL" in markdown
-    assert "Unconfirmed hypothesis" in markdown
+    assert "AI suspicion, not confirmed" in markdown
+    assert r"Local data/advisories\.json" in markdown
+    assert r"requirements\.txt:2" in markdown
+    assert "Other log patterns were not checked" in markdown
     assert "Tested in the local sandbox" in markdown
     assert "Justification: Reviewed \\*\\*carefully\\*\\*" in markdown
     assert "Save the configuration" in markdown

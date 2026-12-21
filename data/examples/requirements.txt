@@ -1,0 +1,3 @@
+# Synthetic dependency inventory for local detector demonstrations.
+vulnerable-lib==1.0.0
+requests>=2.0

@@ -28,12 +28,18 @@ from guided_assistant import (
     MAX_JUSTIFICATION_CHARS,
     GuidedAssistantError,
     answer_chat,
-    combine_problem_input,
+    build_diagnosis_input,
     diagnose_problem,
     export_guided_report_markdown,
     generate_approved_guide,
     prepare_user_text,
     run_supported_tests,
+)
+from problem_detector import (
+    MAX_DETECTION_FILE_BYTES,
+    DetectorError,
+    detect_uploaded_files,
+    input_fingerprint,
 )
 FIXTURES = ROOT / "fixtures"
 REPORTS = ROOT / "reports"
@@ -324,71 +330,166 @@ problem_description = st.text_area(
     height=180,
     key="guided_problem_text",
 )
-uploaded_logs = st.file_uploader(
-    "Import log files (optional)",
+uploaded_files = st.file_uploader(
+    "Import logs, requirements.txt, or package-lock.json files (optional)",
     type=["log", "txt", "json", "jsonl", "out"],
     accept_multiple_files=True,
-    key="guided_log_upload",
+    key="guided_detection_upload",
 )
 st.caption(
-    f"Optionally import log files; combined input is limited to "
-    f"{MAX_INPUT_CHARS:,} characters. "
-    "Emails and common credentials are masked before Gemini receives text."
+    f"Each file is checked up to {MAX_DETECTION_FILE_BYTES:,} bytes. "
+    f"Diagnosis context is limited to {MAX_INPUT_CHARS:,} characters. "
+    "Files are read only; they are never executed or installed."
 )
-if st.button("Analyze problem", type="primary", key="guided_analyze"):
-    st.session_state.pop("guided_case", None)
-    st.session_state.pop("guided_error", None)
+
+uploaded_data = []
+oversized_uploads = []
+for uploaded_file in uploaded_files or []:
+    if uploaded_file.size > MAX_DETECTION_FILE_BYTES:
+        oversized_uploads.append((uploaded_file.name, uploaded_file.size))
+    else:
+        uploaded_data.append((uploaded_file.name, uploaded_file.getvalue()))
+current_input_fingerprint = input_fingerprint(
+    problem_description,
+    uploaded_data,
+    oversized_uploads,
+)
+if (
+    st.session_state.get("guided_detection_fingerprint")
+    and st.session_state["guided_detection_fingerprint"] != current_input_fingerprint
+):
     for key in (
-        "guided_option_choice",
-        "guided_approval_justification",
-        "guided_chat_question",
+        "guided_detection",
+        "guided_detection_fingerprint",
+        "guided_detection_error",
+        "guided_case",
+        "guided_error",
     ):
         st.session_state.pop(key, None)
+
+if st.button("Detect problems", type="primary", key="guided_detect"):
+    st.session_state.pop("guided_case", None)
+    st.session_state.pop("guided_error", None)
+    st.session_state.pop("guided_detection_error", None)
     try:
-        log_files = uploaded_logs or []
-        readable_uploads = []
-        oversized_upload_count = 0
-        for file in log_files:
-            if file.size > MAX_INPUT_CHARS * 4:
-                oversized_upload_count += 1
-            else:
-                readable_uploads.append((file.name, file.getvalue()))
-        problem_text, upload_warnings = combine_problem_input(
-            problem_description,
-            readable_uploads,
+        detection = detect_uploaded_files(
+            uploaded_data,
+            skipped_files=oversized_uploads,
         )
-        if oversized_upload_count:
-            st.warning(
-                f"Skipped {oversized_upload_count} log file(s) that exceed the input size limit."
+        detection["nothing_detected"] = not detection["findings"]
+        st.session_state["guided_detection"] = detection
+        st.session_state["guided_detection_fingerprint"] = current_input_fingerprint
+    except DetectorError as exc:
+        st.session_state["guided_detection_error"] = str(exc)
+
+if st.session_state.get("guided_detection_error"):
+    st.error(st.session_state["guided_detection_error"])
+
+detection = st.session_state.get("guided_detection")
+selected_findings = []
+if detection:
+    st.header("2. PROBLEM DETECTION")
+    st.caption(f"Dependency check source: {detection['source_used']}")
+    if detection["nothing_detected"]:
+        st.info("Nothing detected in what was checked")
+    elif detection["findings"]:
+        st.write("Select the findings to include in diagnosis and the report:")
+        for index, finding in enumerate(detection["findings"]):
+            st.markdown(f"**{finding['problem']}**")
+            st.caption(
+                f"{finding['file']}:{finding['line']} · {finding['severity']} · "
+                f"{finding['status']} · {finding['source']}"
             )
-        for warning in upload_warnings:
-            st.warning(warning)
-        prepare_user_text(problem_text)
-        case, error = diagnose_problem(problem_text)
-        if error:
-            st.session_state["guided_error"] = error
-        elif case is not None:
-            case["testing"] = run_supported_tests(case["input"], case["diagnosis"])
-            case["approval"] = None
-            case["guide"] = None
-            case["guide_error"] = None
-            case["chat"] = []
-            st.session_state["guided_case"] = case
-    except GuidedAssistantError as exc:
-        st.session_state["guided_error"] = str(exc)
+            st.code(finding["evidence"])
+            if st.checkbox(
+                "Include this finding",
+                key=(
+                    f"guided_finding_{current_input_fingerprint[:12]}_"
+                    f"{index}"
+                ),
+            ):
+                selected_findings.append(finding)
+    for warning in detection["warnings"]:
+        st.warning(warning)
+    st.markdown("**Not checked**")
+    for item in detection["not_checked"]:
+        st.text(f"- {item}")
+    if st.button("Analyze selected findings", key="guided_analyze_selected"):
+        st.session_state.pop("guided_case", None)
+        st.session_state.pop("guided_error", None)
+        for key in (
+            "guided_option_choice",
+            "guided_approval_justification",
+            "guided_chat_question",
+        ):
+            st.session_state.pop(key, None)
+        try:
+            problem_text = build_diagnosis_input(
+                problem_description,
+                selected_findings,
+            )
+            case, error = diagnose_problem(problem_text)
+            if error:
+                st.session_state["guided_error"] = error
+            elif case is not None:
+                if selected_findings:
+                    case["testing"] = run_supported_tests(
+                        case["input"],
+                        case["diagnosis"],
+                    )
+                else:
+                    case["testing"] = {
+                        "status": "UNCERTAIN",
+                        "label": "Not tested",
+                        "message": (
+                            "Nothing detected in what was checked."
+                            if detection["nothing_detected"]
+                            else "No findings were selected; no sandbox test was run."
+                        ),
+                        "options": [],
+                        "recommended_option_id": None,
+                        "recommendation_reason": (
+                            "No selected detector finding supports a fixed-rule decision."
+                        ),
+                        "ai_suggested_option_id": case["diagnosis"][
+                            "recommended_option_id"
+                        ],
+                        "ai_suggestion_reason": case["diagnosis"][
+                            "recommendation_reason"
+                        ],
+                    }
+                selected_ids = {finding["id"] for finding in selected_findings}
+                case["detection"] = {
+                    **detection,
+                    "findings": [
+                        {
+                            **finding,
+                            "selected": finding["id"] in selected_ids,
+                        }
+                        for finding in detection["findings"]
+                    ],
+                    "selected_ids": sorted(selected_ids),
+                }
+                case["approval"] = None
+                case["guide"] = None
+                case["guide_error"] = None
+                case["chat"] = []
+                st.session_state["guided_case"] = case
+        except GuidedAssistantError as exc:
+            st.session_state["guided_error"] = str(exc)
 if st.session_state.get("guided_error"):
     st.error(st.session_state["guided_error"])
 
 guided_case = st.session_state.get("guided_case")
 if guided_case:
     diagnosis = guided_case["diagnosis"]
-    st.header("2. DIAGNOSIS")
+    st.header("3. DIAGNOSIS")
     st.text(diagnosis["summary"])
     if not diagnosis["likely_causes"]:
         st.info("No likely cause was identified from the supplied text.")
     for index, cause in enumerate(diagnosis["likely_causes"], start=1):
         st.subheader(f"Possible cause {index} · {cause['confidence']:.0%} confidence")
-        st.caption("Unconfirmed hypothesis — this is not a verified finding.")
+        st.caption("AI suspicion, not confirmed — this is not a verified finding.")
         st.text(cause["cause"])
         if cause["evidence"]:
             st.markdown("**Evidence from the redacted input**")
@@ -401,7 +502,7 @@ if guided_case:
         st.markdown("**Safe read-only check**")
         st.text(cause["safe_read_only_check"])
 
-    st.header("3. SOLUTIONS")
+    st.header("4. SOLUTIONS")
     for option in diagnosis["solutions"]:
         st.text(f"{option['id']} · {option['title']}")
         st.text(option["approach"])
@@ -415,7 +516,7 @@ if guided_case:
         st.text("Rollback approach: " + option["rollback"])
 
     testing = guided_case["testing"]
-    st.header("4. TESTING")
+    st.header("5. TESTING")
     st.subheader(f"Status: {testing['status']}")
     st.caption(testing["label"])
     st.text(testing["message"])
@@ -466,7 +567,7 @@ if guided_case:
     else:
         st.warning(testing["recommendation_reason"])
 
-    st.header("5. APPROVAL")
+    st.header("6. APPROVAL")
     options = diagnosis["solutions"]
     recommended_id = testing.get("recommended_option_id") or testing.get(
         "ai_suggested_option_id"
@@ -527,7 +628,7 @@ if guided_case:
             st.session_state["guided_case"] = guided_case
             st.rerun()
 
-    st.header("6. GUIDE")
+    st.header("7. GUIDE")
     approval = guided_case.get("approval")
     if not approval:
         st.info("A change checklist and assistant chat are available only after approval.")

@@ -473,14 +473,21 @@ def test_guided_screen_requires_approval_before_guide_or_chat(monkeypatch):
         for item in test_app.text_area
         if item.label == "Describe the problem"
     ).set_value(problem).run(timeout=30)
-    next(item for item in test_app.button if item.label == "Analyze problem").click().run(
+    next(item for item in test_app.button if item.label == "Detect problems").click().run(
+        timeout=30
+    )
+    assert any("Nothing detected in what was checked" in item.value for item in test_app.info)
+    next(
+        item for item in test_app.button if item.label == "Analyze selected findings"
+    ).click().run(
         timeout=30
     )
 
     assert not test_app.exception
     assert generated_guides == []
-    assert any("Unconfirmed hypothesis" in item.value for item in test_app.caption)
-    assert any("AI advice, not tested" in item.value for item in test_app.caption)
+    assert any("AI suspicion, not confirmed" in item.value for item in test_app.caption)
+    assert any("AI advice, not tested" in item.value for item in test_app.warning)
+    assert any("Status: UNCERTAIN" in item.value for item in test_app.subheader)
     assert not any(item.label == "Your question" for item in test_app.text_area)
     assert not any(
         "Review the approved recovery record" in item.value
@@ -511,7 +518,7 @@ def test_guided_screen_requires_approval_before_guide_or_chat(monkeypatch):
     )
 
 
-def test_guided_screen_imports_multiple_logs_without_pasting(monkeypatch):
+def test_guided_screen_imports_multiple_logs_and_uses_selected_findings(monkeypatch):
     imported_inputs = []
 
     def diagnose_imported_text(value):
@@ -529,7 +536,10 @@ def test_guided_screen_imports_multiple_logs_without_pasting(monkeypatch):
 
     test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
     uploader = next(
-        item for item in test_app.file_uploader if item.label == "Import log files (optional)"
+        item
+        for item in test_app.file_uploader
+        if item.label
+        == "Import logs, requirements.txt, or package-lock.json files (optional)"
     )
     uploader.set_value(
         [
@@ -544,18 +554,33 @@ def test_guided_screen_imports_multiple_logs_without_pasting(monkeypatch):
     next(
         item for item in test_app.text_area if item.label == "Describe the problem"
     ).set_value("Checkout is failing.").run(timeout=30)
-    next(item for item in test_app.button if item.label == "Analyze problem").click().run(
+    next(item for item in test_app.button if item.label == "Detect problems").click().run(
+        timeout=30
+    )
+    for checkbox in test_app.checkbox:
+        if checkbox.label == "Include this finding":
+            checkbox.check()
+    test_app.run(timeout=30)
+    next(
+        item for item in test_app.button if item.label == "Analyze selected findings"
+    ).click().run(
         timeout=30
     )
 
     assert not test_app.exception
     assert len(imported_inputs) == 1
-    assert "Imported log file: api.log" in imported_inputs[0]
-    assert "Imported log file: proxy.log" in imported_inputs[0]
+    assert "api.log:1" in imported_inputs[0]
+    assert "proxy.log:1" in imported_inputs[0]
     assert "Order 41 returned 500" in imported_inputs[0]
     assert "GET /health returned 503" in imported_inputs[0]
     assert "sam@example.invalid" not in imported_inputs[0]
     assert "imported-secret" not in imported_inputs[0]
+    case = test_app.session_state["guided_case"]
+    assert {item["file"] for item in case["detection"]["findings"]} == {
+        "api.log",
+        "proxy.log",
+    }
+    assert all(item["selected"] for item in case["detection"]["findings"])
 
 
 def test_guided_screen_shows_no_key_error_without_breaking_app(monkeypatch):
@@ -566,7 +591,12 @@ def test_guided_screen_shows_no_key_error_without_breaking_app(monkeypatch):
         for item in test_app.text_area
         if item.label == "Describe the problem"
     ).set_value("The service returned an error.").run(timeout=30)
-    next(item for item in test_app.button if item.label == "Analyze problem").click().run(
+    next(item for item in test_app.button if item.label == "Detect problems").click().run(
+        timeout=30
+    )
+    next(
+        item for item in test_app.button if item.label == "Analyze selected findings"
+    ).click().run(
         timeout=30
     )
 
