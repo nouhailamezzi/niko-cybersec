@@ -8,6 +8,6 @@
 
 ## Keep project claims accurate
 
-- [ ] Say plainly that the incident, synthetic advisories, and ground-truth labels are simulated demo inputs.
+- [ ] Say plainly that incident descriptions are labels, faults come from a fixed list, and advisories are synthetic demo inputs.
 - [ ] Say that snapshot restores, journal replay, lockfile patching, integrity checks, and deterministic decisions execute for real in the local sandbox.
 - [ ] Describe a full vulnerability scanner, more recovery ecosystems, and a full digital twin as roadmap items, not current features.

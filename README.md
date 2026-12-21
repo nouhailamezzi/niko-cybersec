@@ -36,7 +36,6 @@ The application and its demo data are local. Advisory examples, restore-point ag
 
 The dashboard includes:
 
-- The **Health check only vs NIKO** view: a small internal experiment across six simulated scenarios using the health-check-only baseline.
 - A restore-point selector for inspecting each seeded point and its checks; the algorithm selects the newest eligible clean point.
 - A version advisor that tests roll-forward and downgrade options in isolated sandbox copies.
 - A CycloneDX 1.5 inventory for the pinned Python and sample npm dependencies, matched against synthetic advisories.
@@ -50,8 +49,6 @@ Optional report sections remain optional in the schema so older reports continue
 ## Scenarios and limits
 
 The scenarios are `default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, and `c_manifest_missing`. The default outcomes are A `NO-GO`, B `NO-GO`, and C `GO`. In `c_manifest_missing`, C is `UNCERTAIN` because trusted evidence is unavailable. The demo models one mini-shop and does not connect to production infrastructure.
-
-See [GROUND_TRUTH.md](docs/GROUND_TRUTH.md) for the explicit safe/unsafe/unverifiable labels used by the comparison and the limits of that small experiment.
 
 See the [Business Impact Analysis](docs/BIA.md) and [Judge Q&A](docs/JUDGE_QA.md) for the demo service mapping, thresholds, evidence, and limitations.
 

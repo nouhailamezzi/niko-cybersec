@@ -7,9 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from niko.compare import compare_scenarios
 from niko.config import (
-    DEFAULT_REPORTS_DIR,
     DEFAULT_RPO_SECONDS,
     DEFAULT_RTO_SECONDS,
     DEFAULT_SANDBOX_DIR,
@@ -61,21 +59,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Add strategy-specific demo delays (about 3s for A, 12s for B, 25s for C).",
     )
 
-    compare_parser = subparsers.add_parser(
-        "compare",
-        help="Compare health-only approvals with NIKO across all scenarios.",
-    )
-    compare_parser.add_argument(
-        "--out",
-        default=str(DEFAULT_REPORTS_DIR / "comparison.json"),
-        help="Output path for the comparison JSON report.",
-    )
-    compare_parser.add_argument(
-        "--sandbox-dir",
-        default=str(DEFAULT_SANDBOX_DIR / "comparison"),
-        help="Isolated root for each comparison scenario's sandbox.",
-    )
-
     subparsers.add_parser(
         "list-scenarios",
         help="Print available scenario names as a JSON list.",
@@ -89,21 +72,6 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "list-scenarios":
         print(json.dumps(list_scenarios()))
-        return 0
-
-    if args.command == "compare":
-        try:
-            comparison = compare_scenarios(
-                sandbox_dir=Path(args.sandbox_dir),
-                out_path=Path(args.out),
-            )
-        except Exception as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
-        print(
-            f"Compared {sum(len(s['strategies']) for s in comparison['scenarios'])} strategies. "
-            f"Results written to {args.out}"
-        )
         return 0
 
     if args.command == "run":

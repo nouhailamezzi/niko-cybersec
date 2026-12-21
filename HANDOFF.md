@@ -29,7 +29,6 @@ Useful CLI commands:
 .\.venv\Scripts\python.exe -m niko.cli list-scenarios
 .\.venv\Scripts\python.exe -m niko.cli run --scenario default --out reports/latest.json
 .\.venv\Scripts\python.exe -m niko.cli run --scenario default --out reports/latest.json --slow
-.\.venv\Scripts\python.exe -m niko.cli compare --out reports/comparison.json
 ```
 
 For any scenario, use:
@@ -46,7 +45,6 @@ The spoken narration in [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) is 197 words, abou
 
 All additions below are optional in `schema/report.schema.json`; existing report field names and scenario decisions are preserved. See [SPEC_V2.md](SPEC_V2.md) for the shapes.
 
-- **Comparison** (`niko.cli compare`): a small internal experiment across six simulated scenarios, comparing NIKO with the health-only baseline (“GO if service health passes”) using labeled per-scenario/per-strategy ground truth. Reports baseline errors, NIKO errors, false blocks, blocked baseline approvals, uncertain decisions, and unsafe baseline approvals.
 - **Restore points**: seeds four illustrative snapshots with different ages and conditions, checks them using configured checks, selects the newest clean point within retention, and warns if none qualifies.
 - **Version options**: tests roll-forward and downgrade in isolated sandbox copies and recommends an option only from their health and patch results.
 - **SBOM**: creates CycloneDX 1.5 analysis from the pinned Python lockfile and sample npm lockfile, matching both against synthetic PyPI/npm advisories. The npm sample is analyzed, not installed.
@@ -89,7 +87,7 @@ All six scenarios were run via the real CLI with separate temporary report and s
 
 ```powershell
 $python = Join-Path (Get-Location) '.venv\Scripts\python.exe'
-$tempRoot = Join-Path $env:TEMP ('niko-unverifiable-cli-' + [Guid]::NewGuid().ToString('N'))
+$tempRoot = Join-Path $env:TEMP ('niko-scenarios-cli-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tempRoot | Out-Null
 $scenarios = @('default','c_incompatible_patch','c_vulnerable_restore','c_missing_transactions','c_policy_disabled','c_manifest_missing')
 try {
@@ -122,15 +120,7 @@ The full suite includes Streamlit AppTest coverage that runs all six scenarios t
 
 The full suite exposed an intermittent CLI-discovery timeout in the dashboard selector. The fallback now keeps all six scenarios selectable, a focused regression test covers that fallback, and dashboard/demo runs use separate sandbox directories to avoid collisions with other local CLI runs.
 
-The comparison command was run exactly as:
-
-```powershell
-.\.venv\Scripts\python.exe -m niko.cli compare --out reports/comparison.json
-```
-
-Result: 6 scenarios, 18 strategy rows; `unsafe_approved_by_baseline=15`, `blocked_by_niko=16`, `uncertain=1`, `baseline_wrong=16`, `niko_wrong=0`, `false_blocks=0`, and `unverifiable_cases=1`.
-
-The ground-truth label `c_manifest_missing/C` is `unverifiable`: without the trusted manifest, transaction integrity and the recovery objective cannot be confirmed. Baseline `GO` counts as wrong for this case; NIKO's `UNCERTAIN` decision is correct. False blocks count only safe strategies that NIKO blocked. See [GROUND_TRUTH.md](docs/GROUND_TRUTH.md). No test-run optimization was applied because shared sandbox/report reuse risks state leakage and races; the rationale is in [DECISIONS.md](DECISIONS.md).
+No test-run optimization was applied. Scenario and dashboard integration tests isolate mutable sandbox state; reusing it or running end-to-end cases in parallel risks leaks and races. See [DECISIONS.md](DECISIONS.md).
 
 The GitHub CLI was not installed, so no pull request was created. Its title and description are prepared in [PR_DESCRIPTION.md](docs/PR_DESCRIPTION.md). The GitHub Actions workflow runs for pull requests targeting `main` and on manual dispatch; it has not yet been independently confirmed in GitHub Actions.
 

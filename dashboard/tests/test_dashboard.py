@@ -226,7 +226,6 @@ def test_new_report_views_render_from_fixtures(monkeypatch):
 
     assert not test_app.exception
     expected_sections = {
-        "Health check only vs NIKO",
         "Restore points",
         "Version options",
         "Software bill of materials",
@@ -234,10 +233,6 @@ def test_new_report_views_render_from_fixtures(monkeypatch):
         "Recovery dependency path",
     }
     assert expected_sections.issubset({item.value for item in test_app.subheader})
-    assert any(
-        "UNVERIFIABLE means evidence cannot classify" in item.value
-        for item in test_app.warning
-    )
     assert any(item.label == "Inspect restore point" for item in test_app.selectbox)
     failure_selector = next(
         item for item in test_app.selectbox
@@ -268,10 +263,6 @@ def test_legacy_report_fixture_has_no_new_optional_sections():
         "sbom",
         "impact",
     }.intersection(legacy_report)
-
-def test_comparison_view_hides_when_data_is_missing(tmp_path):
-    assert app.load_comparison(tmp_path / "missing.json") is None
-
 
 @pytest.mark.parametrize(
     ("scenario", "expected_c"),

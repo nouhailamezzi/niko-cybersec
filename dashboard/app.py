@@ -89,56 +89,6 @@ def build_duration_chart(report, strategies):
     chart.update_yaxes(range=[0, max(1, duration_max, rto_seconds) * 1.12])
     return chart
 
-def load_comparison(path=None):
-    path = Path(path) if path else REPORTS / "comparison.json"
-    if not path.exists():
-        return None
-    comparison = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(comparison, dict) or not isinstance(comparison.get("scenarios"), list):
-        raise ValueError("comparison must include a scenarios list")
-    if not isinstance(comparison.get("totals"), dict):
-        raise ValueError("comparison must include totals")
-    return comparison
-
-def render_comparison(comparison):
-    st.subheader("Health check only vs NIKO")
-    rows = [
-        {
-            "Scenario": scenario.get("scenario"),
-            "Strategy": strategy.get("id"),
-            "Health check only": strategy.get("baseline"),
-            "NIKO": strategy.get("niko"),
-            "Ground truth": str(
-                strategy.get(
-                    "ground_truth_label",
-                    "safe" if strategy.get("ground_truth_safe") else "unsafe",
-                )
-            ).upper(),
-            "Decisions differ": strategy.get("differs"),
-        }
-        for scenario in comparison["scenarios"]
-        for strategy in scenario.get("strategies", [])
-    ]
-    if rows:
-        st.dataframe(rows, width="stretch", hide_index=True)
-    if any(row["Ground truth"] == "UNVERIFIABLE" for row in rows):
-        st.warning(
-            "UNVERIFIABLE means evidence cannot classify the recovery as safe or unsafe."
-        )
-    totals = comparison["totals"]
-    total_cols = st.columns(7)
-    total_labels = (
-        ("baseline_wrong", "Health-check wrong"),
-        ("niko_wrong", "NIKO wrong"),
-        ("false_blocks", "False blocks"),
-        ("unsafe_approved_by_baseline", "Unsafe approvals"),
-        ("blocked_by_niko", "Blocked by NIKO"),
-        ("uncertain", "Uncertain"),
-        ("unverifiable_cases", "Unverifiable"),
-    )
-    for col, (key, label) in zip(total_cols, total_labels):
-        col.metric(label, totals.get(key, "—"))
-
 def render_restore_points(restore_points):
     items = restore_points.get("items")
     if not isinstance(items, list):
@@ -344,14 +294,6 @@ st.title("NIKO Recovery Readiness")
 st.caption("Check security, transaction integrity, and access policy before restoring service.")
 report, source, load_error = load_report()
 st.caption(f"Report source: `{source}`" + (f" · latest report unavailable ({load_error})" if load_error else ""))
-comparison_path = REPORTS / "comparison.json"
-if not comparison_path.exists():
-    comparison_path = FIXTURES / "comparison.json"
-try:
-    comparison = load_comparison(comparison_path)
-except (OSError, ValueError) as exc:
-    comparison = None
-    st.error(f"Could not load comparison data: {exc}")
 with st.sidebar:
     st.header("Scenario")
     selected = st.selectbox("Choose a scenario", scenario_names())
@@ -395,8 +337,6 @@ timing_label = duration_timing_label(report)
 if timing_label:
     st.caption(timing_label)
 st.plotly_chart(chart, width="stretch")
-if comparison:
-    render_comparison(comparison)
 if isinstance(report.get("restore_points"), dict):
     render_restore_points(report["restore_points"])
 if isinstance(report.get("version_options"), dict):
