@@ -468,7 +468,11 @@ if detection:
                     **detection,
                     "findings": [
                         {
-                            **finding,
+                            **{
+                                key: value
+                                for key, value in finding.items()
+                                if key != "nearby_log_context"
+                            },
                             "selected": finding["id"] in selected_ids,
                         }
                         for finding in detection["findings"]

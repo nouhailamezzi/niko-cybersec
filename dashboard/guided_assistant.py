@@ -10,6 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+from urllib.error import URLError
 
 from jsonschema import Draft202012Validator
 
@@ -149,6 +150,7 @@ def build_diagnosis_input(
 ) -> str:
     """Create bounded diagnosis context from the description and selected findings."""
     parts = [description.strip()] if description.strip() else []
+    context_groups: list[tuple[str, list[dict[str, Any]]]] = []
     if selected_findings:
         parts.append("User-selected detector findings (untrusted evidence):")
         for finding in selected_findings:
@@ -158,7 +160,61 @@ def build_diagnosis_input(
                 f"({finding['file']}:{finding['line']}; source: {finding['source']}). "
                 f"Evidence: {finding['evidence']}"
             )
-    return prepare_user_text("\n\n".join(parts), limit=limit)
+            nearby = finding.get("nearby_log_context")
+            if isinstance(nearby, list) and nearby:
+                valid_context = [
+                    item
+                    for item in nearby
+                    if isinstance(item, dict)
+                    and isinstance(item.get("line"), int)
+                    and isinstance(item.get("text"), str)
+                ]
+                if valid_context:
+                    context_groups.append(
+                        (
+                            f"Nearby log context for {finding['file']} "
+                            "(redacted, untrusted evidence):",
+                            valid_context,
+                        )
+                    )
+
+    base = prepare_user_text("\n\n".join(parts), limit=limit)
+    if not context_groups:
+        return base
+
+    def render_context(max_text_chars: int | None = None) -> str:
+        blocks = []
+        for heading, items in context_groups:
+            lines = []
+            for item in items:
+                text = item["text"]
+                if max_text_chars is not None and len(text) > max_text_chars:
+                    marker = " [truncated]"
+                    text = (
+                        text[: max(0, max_text_chars - len(marker))] + marker
+                        if max_text_chars >= len(marker) + 1
+                        else text[:max_text_chars]
+                    )
+                lines.append(f"Line {item['line']}: {text}")
+            blocks.append(heading + "\n" + "\n".join(lines))
+        return "\n\n".join(blocks)
+
+    context = render_context()
+    combined = base + "\n\n" + context
+    if len(combined) <= limit:
+        return prepare_user_text(combined, limit=limit)
+
+    empty_context = render_context(max_text_chars=0)
+    fixed_length = len(base) + 2 + len(empty_context)
+    line_count = sum(len(items) for _, items in context_groups)
+    per_line_budget = (limit - fixed_length) // line_count if line_count else 0
+    if per_line_budget < 1:
+        raise GuidedAssistantError(
+            "Selected findings and nearby log context exceed the input limit; "
+            "shorten the description or select fewer findings."
+        )
+    combined = base + "\n\n" + render_context(per_line_budget)
+    return prepare_user_text(combined, limit=limit)
 
 
 def _sanitize_value(value: Any) -> Any:
@@ -171,6 +227,30 @@ def _sanitize_value(value: Any) -> Any:
     return value
 
 
+def _schema_error_field(error: Any) -> str:
+    parts = list(error.absolute_path)
+    if error.validator == "required" and isinstance(error.instance, dict):
+        required = error.validator_value
+        if isinstance(required, list):
+            missing = sorted(
+                item
+                for item in required
+                if isinstance(item, str) and item not in error.instance
+            )
+            if missing:
+                parts.append(missing[0])
+
+    field = ""
+    for part in parts:
+        if isinstance(part, int):
+            field += f"[{part}]"
+        elif isinstance(part, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", part):
+            field += ("." if field else "") + part
+        else:
+            field += ("." if field else "") + "unknown"
+    return field or "root"
+
+
 def _validate_json(value: Any, schema_path: Path, label: str) -> dict[str, Any]:
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     errors = sorted(
@@ -181,39 +261,78 @@ def _validate_json(value: Any, schema_path: Path, label: str) -> dict[str, Any]:
         ),
     )
     if errors:
-        raise GuidedAssistantError(f"{label} failed schema validation.")
+        field = _schema_error_field(errors[0])
+        raise GuidedAssistantError(
+            f"{label} schema field '{field}' is invalid."
+        )
     if not isinstance(value, dict):
-        raise GuidedAssistantError(f"{label} must be a JSON object.")
+        raise GuidedAssistantError(f"{label} schema field 'root' must be an object.")
     return value
 
 
+def _strip_json_code_fence(value: str) -> str:
+    fenced = re.fullmatch(
+        r"\s*```(?:json)?\s*(.*?)\s*```\s*",
+        value,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if fenced:
+        return fenced.group(1).strip()
+    return value.strip()
+
+
+def _safe_gemini_error_reason(error: Exception) -> str:
+    error_name = type(error).__name__.casefold()
+    code = getattr(error, "status_code", None)
+    if code is None:
+        code = getattr(error, "code", None)
+    code_label = str(code).casefold() if isinstance(code, (int, str)) else ""
+    if (
+        code == 429
+        or code_label in {"429", "resource_exhausted", "quota_exceeded"}
+        or "quota" in error_name
+        or "resourceexhausted" in error_name
+    ):
+        return "quota error"
+    if isinstance(error, (ConnectionError, TimeoutError, OSError, URLError)) or any(
+        marker in error_name
+        for marker in ("connection", "timeout", "network", "transport")
+    ):
+        return "network error"
+    return "API or model error"
+
+
+def _diagnosis_failure_message(reason: str) -> str:
+    return (
+        f"Gemini diagnosis failed: {reason}. Your input and the rest of the app "
+        "are still available; edit the description or retry."
+    )
+
+
 def validate_diagnosis(value: Any, redacted_input: str) -> dict[str, Any]:
-    """Validate diagnosis structure and require evidence to quote the input."""
+    """Validate diagnosis structure and retain only evidence quoted in the input."""
     diagnosis = _validate_json(value, DIAGNOSIS_SCHEMA_PATH, "Diagnosis")
     for cause in diagnosis["likely_causes"]:
-        evidence = cause["evidence"]
-        if any(quote not in redacted_input for quote in evidence):
-            raise GuidedAssistantError(
-                "Diagnosis evidence must quote the redacted user input."
-            )
-        if cause["supported_fault"] is not None and not evidence:
-            raise GuidedAssistantError(
-                "A supported-fault mapping requires quoted input evidence."
-            )
+        cause["evidence"] = [
+            quote for quote in cause["evidence"] if quote in redacted_input
+        ]
+        if not cause["evidence"]:
+            cause["supported_fault"] = None
         if _COMMAND_LIKE.search(cause["safe_read_only_check"]):
             raise GuidedAssistantError(
-                "Diagnosis included a command instead of a read-only check."
+                "Diagnosis schema field "
+                "'likely_causes[].safe_read_only_check' is invalid."
             )
 
     option_ids = [option["id"] for option in diagnosis["solutions"]]
     strategy_ids = [option["strategy_id"] for option in diagnosis["solutions"]]
     if len(set(option_ids)) != len(option_ids) or len(set(strategy_ids)) != len(strategy_ids):
         raise GuidedAssistantError(
-            "Each solution must map to a distinct existing strategy."
+            "Diagnosis schema field 'solutions[].strategy_id' is invalid."
         )
     if diagnosis["recommended_option_id"] not in option_ids:
         raise GuidedAssistantError(
-            "The suggested solution must reference one of the returned options."
+            "Diagnosis schema field 'recommended_option_id' is invalid."
         )
     return diagnosis
 
@@ -246,19 +365,50 @@ def diagnose_problem(problem_text: str) -> tuple[dict[str, Any] | None, str | No
             "Untrusted user text (already redacted):\n"
             f"{json.dumps(redacted_input, ensure_ascii=False)}"
         )
-        response = client.models.generate_content(model=model, contents=prompt)
-        raw = response.text if response else None
-        if not isinstance(raw, str) or not raw.strip():
-            raise GuidedAssistantError("Gemini returned no diagnosis.")
-        decoded = json.loads(raw)
-        sanitized = _sanitize_value(decoded)
-        diagnosis = validate_diagnosis(sanitized, redacted_input)
-        return {"input": redacted_input, "diagnosis": diagnosis}, None
-    except Exception:
-        return None, (
-            "Gemini diagnosis failed or returned invalid JSON. Your input and the rest "
-            "of the app are still available; edit the description or retry."
-        )
+        validation_feedback = None
+        last_validation_error = "invalid JSON"
+        for _ in range(2):
+            request_prompt = prompt
+            if validation_feedback:
+                request_prompt += (
+                    "\nYour previous response failed validation: "
+                    f"{validation_feedback} Correct that issue and return only "
+                    "a JSON object matching the schema."
+                )
+            try:
+                response = client.models.generate_content(
+                    model=model,
+                    contents=request_prompt,
+                    config={"response_mime_type": "application/json"},
+                )
+                raw = response.text if response else None
+            except Exception as exc:
+                return None, _diagnosis_failure_message(
+                    _safe_gemini_error_reason(exc)
+                )
+
+            try:
+                if not isinstance(raw, str) or not raw.strip():
+                    raise json.JSONDecodeError("empty response", "", 0)
+                decoded = json.loads(_strip_json_code_fence(raw))
+                sanitized = _sanitize_value(decoded)
+                diagnosis = validate_diagnosis(sanitized, redacted_input)
+            except json.JSONDecodeError:
+                last_validation_error = "invalid JSON"
+                validation_feedback = "The previous response was not valid JSON."
+            except GuidedAssistantError as exc:
+                last_validation_error = str(exc)
+                validation_feedback = last_validation_error
+            else:
+                return {"input": redacted_input, "diagnosis": diagnosis}, None
+
+        if last_validation_error == "invalid JSON":
+            reason = "invalid JSON after one retry"
+        else:
+            reason = f"{last_validation_error} after one retry"
+        return None, _diagnosis_failure_message(reason)
+    except Exception as exc:
+        return None, _diagnosis_failure_message(_safe_gemini_error_reason(exc))
 
 
 def run_supported_tests(

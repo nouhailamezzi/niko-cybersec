@@ -108,6 +108,7 @@ def _finding(
     evidence: str,
     summary: str = "unknown",
     fixed_version: str = "unknown",
+    nearby_log_context: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     finding = {
         "problem": redact_sensitive_text(problem),
@@ -120,6 +121,8 @@ def _finding(
         "summary": redact_sensitive_text(summary),
         "fixed_version": redact_sensitive_text(fixed_version),
     }
+    if nearby_log_context is not None:
+        finding["nearby_log_context"] = nearby_log_context
     fingerprint = json.dumps(finding, sort_keys=True, ensure_ascii=False)
     finding["id"] = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:16]
     return finding
@@ -135,6 +138,18 @@ def _is_negated_or_healthy(line: str) -> bool:
         if _NEGATION_PREFIX.search(before) or _NEGATION_SUFFIX.search(after):
             return True
     return False
+
+
+def _nearby_log_context(lines: list[str], line_number: int) -> list[dict[str, Any]]:
+    start = max(1, line_number - 10)
+    end = min(len(lines), line_number + 3)
+    return [
+        {
+            "line": index,
+            "text": redact_sensitive_text(lines[index - 1])[:500],
+        }
+        for index in range(start, end + 1)
+    ]
 
 
 def _log_findings(filename: str, text: str) -> list[dict[str, Any]]:
@@ -240,6 +255,7 @@ def _log_findings(filename: str, text: str) -> list[dict[str, Any]]:
                     status=status,
                     source=source,
                     evidence=evidence,
+                    nearby_log_context=_nearby_log_context(lines, line_number),
                 )
             )
     return findings
