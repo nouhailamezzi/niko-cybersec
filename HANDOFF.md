@@ -29,5 +29,5 @@ The guided assistant requires `GEMINI_API_KEY` for diagnosis, guide generation, 
 - Diagnosis evidence must quote the redacted input; likely causes remain unconfirmed.
 - Guided sandbox tests invoke only the existing CLI with fixed fault IDs and legacy strategies. The AI-provided prose is not passed as a command or action.
 - The assistant chat is available only after a human selects an option and provides a justification. Its guide is a checklist for human execution, not an automated change.
-- Full suite: **166 passed** using `.\.venv\Scripts\python.exe -m pytest -q`; output: `%TEMP%\niko-guided-fix-pytest.txt`.
-- `run_demo.ps1`: **passed**; it reran all 166 tests and the slow default scenario (`A=NO-GO`, `B=NO-GO`, `C=GO`, recommended `C`). Output: `%TEMP%\niko-guided-fix-run-demo.txt`.
+- Current full suite: **186 passed** using `.\.venv\Scripts\python.exe -m pytest -q`; output: `%TEMP%\niko-guided-fix-incident-pytest.txt`.
+- `run_demo.ps1` last passed before the incident planner repair change, with 166 tests and the slow default scenario (`A=NO-GO`, `B=NO-GO`, `C=GO`, recommended `C`). The current change was also checked with CLI runs for each Manar demo incident; outcomes are in [DEMO_INCIDENTS.md](docs/DEMO_INCIDENTS.md).

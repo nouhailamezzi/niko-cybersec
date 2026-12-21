@@ -13,13 +13,7 @@ from niko.config import ADVISORIES_PATH, POLICY_BASELINE_PATH, ensure_within_dir
 from niko.constraints import load_constraints
 from niko.decision import evaluate_strategy_decision
 from niko.shop.seed import SandboxLayout
-from niko.strategies import (
-    StrategyExecution,
-    StrategyFaults,
-    _disable_policy,
-    _load_fixed_version,
-    inject_incompatible_patch_fault,
-)
+from niko.strategies import StrategyExecution
 
 
 def execute_plan(
@@ -31,7 +25,7 @@ def execute_plan(
     hmac_key: str,
     rto_seconds: float,
     rpo_seconds: float,
-    faults: StrategyFaults,
+    manifest_missing: bool = False,
     advisories_path: Path = ADVISORIES_PATH,
     policy_baseline_path: Path = POLICY_BASELINE_PATH,
 ) -> dict[str, Any]:
@@ -51,7 +45,6 @@ def execute_plan(
         lockfile_path=lockfile_path,
         advisories_path=advisories_path,
         policy_baseline_path=policy_baseline_path,
-        faults=faults,
     )
 
     step_log: list[dict[str, Any]] = []
@@ -71,16 +64,10 @@ def execute_plan(
             }
         )
 
-    if faults.disable_policy_endpoint and db_path.is_file():
-        _disable_policy(db_path, faults.disable_policy_endpoint)
-    if faults.incompatible_patch:
-        fixed_version = _load_fixed_version(advisories_path)
-        inject_incompatible_patch_fault(layout.root, workspace, fixed_version)
-
     duration_seconds = round(time.perf_counter() - started, 6)
     manifest_path = (
         ensure_within_dir(workspace / "missing_manifest.json", layout.root)
-        if faults.manifest_missing
+        if manifest_missing
         else ensure_within_dir(layout.manifest_path, layout.root)
     )
     execution = StrategyExecution(

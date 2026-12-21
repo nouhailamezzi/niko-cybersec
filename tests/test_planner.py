@@ -13,10 +13,9 @@ from niko.incident import simulate_ransomware_incident
 from niko.observe import build_observation
 from niko.plan_validation import validate_plan
 from niko.planner import plan_with_ai
-from niko.runner import run_incident, run_incident_with_planner, run_scenario
+from niko.runner import run_incident_with_planner, run_scenario
 from niko.rules_planner import build_rule_plans
 from niko.shop.seed import seed_sandbox
-from niko.strategies import StrategyFaults
 
 TEST_HMAC_KEY = "plan-test-hmac-key"
 TEST_INCIDENT = {
@@ -244,7 +243,6 @@ def test_fixed_actions_reproduce_default_strategy_c(tmp_path: Path) -> None:
         hmac_key=TEST_HMAC_KEY,
         rto_seconds=60,
         rpo_seconds=300,
-        faults=StrategyFaults(),
     )
     legacy = run_scenario(
         "default",
@@ -293,7 +291,6 @@ def test_executor_records_a_failed_step_as_evidence(tmp_path: Path) -> None:
         hmac_key=TEST_HMAC_KEY,
         rto_seconds=60,
         rpo_seconds=300,
-        faults=StrategyFaults(),
     )
 
     assert result["step_log"][0]["result"].startswith("failed:")
@@ -305,14 +302,14 @@ def test_executor_records_a_failed_step_as_evidence(tmp_path: Path) -> None:
     ("faults", "expected"),
     [
         ([], "GO"),
-        (["incompatible_patch"], "NO-GO"),
-        (["vulnerable_restore"], "NO-GO"),
-        (["missing_transactions"], "NO-GO"),
-        (["policy_disabled"], "NO-GO"),
+        (["incompatible_patch"], "GO"),
+        (["vulnerable_restore"], "GO"),
+        (["missing_transactions"], "GO"),
+        (["policy_disabled"], "GO"),
         (["manifest_missing"], "UNCERTAIN"),
     ],
 )
-def test_rules_planner_matches_legacy_c_decisions(
+def test_rules_planner_repairs_incident_faults(
     tmp_path: Path, faults: list[str], expected: str
 ) -> None:
     incident = {
@@ -340,7 +337,7 @@ def test_rules_planner_matches_legacy_c_decisions(
         ["missing_transactions", "policy_disabled"],
     ],
 )
-def test_rules_planner_cli_matches_legacy_incident_c(
+def test_rules_planner_cli_repairs_incident_faults(
     tmp_path: Path, faults: list[str]
 ) -> None:
     incident_path = tmp_path / "incident.json"
@@ -365,15 +362,7 @@ def test_rules_planner_cli_matches_legacy_incident_c(
     assert exit_code == 0
     planned_report = json.loads(planned_report_path.read_text(encoding="utf-8"))
 
-    legacy_report = run_incident(
-        {**TEST_INCIDENT, "faults": faults},
-        sandbox_dir=tmp_path / "legacy-sandbox",
-        hmac_key=TEST_HMAC_KEY,
-    )
-    legacy_c = next(
-        strategy for strategy in legacy_report["strategies"] if strategy["id"] == "C"
-    )
-    assert planned_report["strategies"][0]["decision"] == legacy_c["decision"]
+    assert planned_report["strategies"][0]["decision"] == "GO"
 
 
 def test_planner_repair_round_sends_failed_check_evidence_once(

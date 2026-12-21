@@ -1,22 +1,23 @@
 # Demo incident inputs and observed decisions
 
-These are illustrative local-sandbox inputs, not descriptions of real incidents. Each file was run through `python -m niko.cli run --incident ...` on `feature/manar-qa`; outcomes below are from those CLI reports.
+These are illustrative local-sandbox inputs, not descriptions of real incidents. The legacy column was verified with `python -m niko.cli run --incident ...`; planned outcomes were separately verified with `--planner rules`. Both use the fixed checks and decision rules.
 
-| Input | Strategy A | Strategy B | Strategy C | Recommended |
+| Input | Faults | Legacy A/B/C | Rules plan | Recommended |
 |---|---|---|---|---|
-| `data/demo_incidents/checkout_patch_failure.json` | NO-GO | NO-GO | NO-GO | None |
-| `data/demo_incidents/recent_orders_not_replayed.json` | NO-GO | NO-GO | NO-GO | None |
-| `data/demo_incidents/trusted_manifest_unavailable.json` | NO-GO | NO-GO | UNCERTAIN | None |
+| `data/demo_incidents/checkout_patch_failure.json` | `incompatible_patch` | NO-GO / NO-GO / NO-GO | GO | P1 |
+| `data/demo_incidents/recent_orders_not_replayed.json` | `missing_transactions`, `policy_disabled` | NO-GO / NO-GO / NO-GO | GO | P1 |
+| `data/demo_incidents/trusted_manifest_unavailable.json` | `manifest_missing` | NO-GO / NO-GO / UNCERTAIN | UNCERTAIN | None |
 
-The first input injects an incompatible dependency patch, so Strategy C fails service health. The second injects missing confirmed transactions and a disabled policy, so Strategy C fails critical checks. The third makes the trusted manifest unavailable, so Strategy C cannot verify all required evidence and is `UNCERTAIN`.
+For the first input, the latest restore snapshot has an incompatible dependency version; the rules plan restores a usable snapshot and patches the package. For the second, it restores a snapshot, replays the journal, and restores policy state. Both plans passed the existing checks. For the third, the trusted manifest is unavailable, so the plan cannot verify the required integrity evidence and remains `UNCERTAIN`; a repair round did not change that result.
 
-To reproduce one from the repository root in PowerShell, for example:
+To reproduce a planned result from the repository root in PowerShell:
 
 ```powershell
 .\.venv\Scripts\python.exe -m niko.cli run `
   --incident data/demo_incidents/trusted_manifest_unavailable.json `
+  --planner rules `
   --out reports/trusted_manifest_unavailable.json `
   --sandbox-dir sandbox/trusted_manifest_unavailable
 ```
 
-The incident's free-text description is recorded as report metadata. Simulation behavior is selected only by the schema-validated fixed-list `faults` and numeric input fields.
+Free-text descriptions are report metadata. Simulation behavior is selected only by the schema-validated fixed-list `faults` and numeric input fields.

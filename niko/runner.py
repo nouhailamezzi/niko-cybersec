@@ -26,6 +26,7 @@ from niko.continuity import derive_continuity
 from niko.constraints import build_rollback_plan, constraints_report, load_constraints
 from niko.decision import choose_recommended_strategy, evaluate_strategy_decision
 from niko.incident import simulate_ransomware_incident
+from niko.incident_damage import apply_incident_damage
 from niko.incident_spec import FAULT_DESCRIPTIONS, validate_incident_spec
 from niko.executor import execute_plan
 from niko.impact import build_impact
@@ -333,6 +334,11 @@ def run_incident_with_planner(
         missing_orders_in_old_snapshot=normalized["missing_orders_in_old_snapshot"],
     )
     simulate_ransomware_incident(layout)
+    apply_incident_damage(
+        layout,
+        normalized["faults"],
+        advisories_path=advisories_path,
+    )
     observation = build_observation(
         layout,
         hmac_key=key,
@@ -356,7 +362,7 @@ def run_incident_with_planner(
     if not plans:
         raise RuntimeError("The selected planner produced no valid recovery plans.")
 
-    strategy_faults = _strategy_faults_for(selected_faults)
+    manifest_missing = "manifest_missing" in selected_faults
     strategy_reports: list[dict[str, Any]] = []
     for index, plan in enumerate(plans, start=1):
         strategy_reports.append(
@@ -368,7 +374,7 @@ def run_incident_with_planner(
                 hmac_key=key,
                 rto_seconds=thresholds["rto_seconds"],
                 rpo_seconds=thresholds["rpo_seconds"],
-                faults=strategy_faults,
+                manifest_missing=manifest_missing,
                 advisories_path=advisories_path,
                 policy_baseline_path=policy_baseline_path,
             )
@@ -406,7 +412,7 @@ def run_incident_with_planner(
                     hmac_key=key,
                     rto_seconds=thresholds["rto_seconds"],
                     rpo_seconds=thresholds["rpo_seconds"],
-                    faults=strategy_faults,
+                    manifest_missing=manifest_missing,
                     advisories_path=advisories_path,
                     policy_baseline_path=policy_baseline_path,
                 )

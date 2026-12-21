@@ -37,6 +37,7 @@ LOCKFILE_VULNERABLE = (
     "unsafe-utils==0.5.0\n"
     "shop-core==1.3.2\n"
 )
+INCOMPATIBLE_VULNERABLE_LIB_VERSION = "9.9.9-broken"
 
 CUSTOMERS = (
     "alice.martin",

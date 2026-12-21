@@ -10,7 +10,6 @@ from typing import Any
 from niko.config import ADVISORIES_PATH, POLICY_BASELINE_PATH, ensure_within_dir
 from niko.shop.seed import SandboxLayout
 from niko.strategies import (
-    StrategyFaults,
     _patch_lockfile,
     _replay_journal,
     restore_baseline_policies,
@@ -33,7 +32,6 @@ class ActionContext:
     lockfile_path: Path
     advisories_path: Path = ADVISORIES_PATH
     policy_baseline_path: Path = POLICY_BASELINE_PATH
-    faults: StrategyFaults = StrategyFaults()
 
 
 def _lockfile_packages(lockfile_path: Path) -> set[str]:
@@ -67,9 +65,6 @@ def replay_journal(context: ActionContext) -> str:
     replayed = _replay_journal(
         journal_path,
         ensure_within_dir(context.db_path, context.layout.root),
-        drop_last_confirmed=(
-            context.faults.drop_recent_confirmed
-        ),
     )
     return f"Replayed {replayed} journal records"
 
@@ -81,9 +76,6 @@ def patch_dependency(package: str, mode: str, context: ActionContext) -> str:
         raise ValueError(f"Package '{package}' is not pinned in the plan lockfile")
     if mode not in {"roll_forward", "downgrade"}:
         raise ValueError(f"Unsupported patch mode '{mode}'")
-    if context.faults.vulnerable_restore:
-        raise RuntimeError("Injected restore fault left the package vulnerable")
-
     advisories = json.loads(context.advisories_path.read_text(encoding="utf-8"))
     advisory = next(
         (

@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from niko.shop.db import connect_db, fetch_order, fetch_orders, fetch_policies, insert_order
+from niko.shop.seed import INCOMPATIBLE_VULNERABLE_LIB_VERSION
 
 ROLE_LEVELS = {
     "guest": 0,
@@ -85,8 +86,10 @@ def _has_runtime_incompatibility(state_dir: Path | None, lockfile_path: Path | N
             except Exception as exc:
                 return True, f"Corrupted runtime fault marker: {exc}"
     packages = _read_lockfile_packages(lockfile_path)
-    if packages.get("vulnerable-lib") == "9.9.9-broken":
-        return True, "vulnerable-lib 9.9.9-broken crashes shop startup"
+    if packages.get("vulnerable-lib") == INCOMPATIBLE_VULNERABLE_LIB_VERSION:
+        return True, (
+            f"vulnerable-lib {INCOMPATIBLE_VULNERABLE_LIB_VERSION} crashes shop startup"
+        )
     return False, ""
 
 

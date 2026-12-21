@@ -13,11 +13,11 @@ from niko.config import INCIDENT_SPEC_SCHEMA_PATH
 from niko.shop.seed import DEFAULT_MISSING_ORDERS_IN_OLD_SNAPSHOT
 
 FAULT_DESCRIPTIONS = {
-    "vulnerable_restore": "Keep the vulnerable dependency in strategy C's restored lockfile.",
-    "missing_transactions": "Drop five recent confirmed orders during strategy C journal replay.",
-    "policy_disabled": "Disable the /admin/export access policy in strategy C.",
+    "vulnerable_restore": "The latest restore snapshot contains a vulnerable dependency that can be patched.",
+    "missing_transactions": "The latest snapshot is missing five recent orders recoverable from the journal.",
+    "policy_disabled": "The /admin/export policy is disabled in the restore snapshots and can be restored.",
     "manifest_missing": "Make the trusted manifest unavailable for verification.",
-    "incompatible_patch": "Make the patched dependency fail the service health check.",
+    "incompatible_patch": "The latest snapshot has an incompatible dependency version that can be patched.",
 }
 
 SCENARIO_EXAMPLES: dict[str, dict[str, Any]] = {
@@ -28,22 +28,22 @@ SCENARIO_EXAMPLES: dict[str, dict[str, Any]] = {
     },
     "c_incompatible_patch": {
         "title": "Incompatible dependency patch",
-        "description": "The fixed dependency version breaks service health.",
+        "description": "The latest restore snapshot has an incompatible dependency version.",
         "faults": ["incompatible_patch"],
     },
     "c_vulnerable_restore": {
         "title": "Vulnerable dependency restored",
-        "description": "Recovery leaves the vulnerable dependency version in place.",
+        "description": "The latest restore snapshot contains a vulnerable dependency.",
         "faults": ["vulnerable_restore"],
     },
     "c_missing_transactions": {
         "title": "Recent transactions missing",
-        "description": "Journal replay drops recent confirmed orders.",
+        "description": "The latest snapshot is missing recent orders available in the journal.",
         "faults": ["missing_transactions"],
     },
     "c_policy_disabled": {
         "title": "Admin policy disabled",
-        "description": "Recovery leaves the admin export access policy disabled.",
+        "description": "The restore snapshots have a disabled admin export policy.",
         "faults": ["policy_disabled"],
     },
     "c_manifest_missing": {
