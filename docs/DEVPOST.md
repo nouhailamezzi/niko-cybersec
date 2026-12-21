@@ -32,6 +32,6 @@ This is a local MVP with one mini-shop recovery ecosystem and a simulated incide
 
 ## Roadmap (not implemented)
 
-- Integrate a full dependency scanner such as Trivy or Syft; the current SBOM is assembled from the demo lockfiles and matched against synthetic advisories.
+- Build a full vulnerability scanner; the current SBOM is assembled from the demo lockfiles and matched against synthetic advisories.
 - Add more ecosystems to the recovery simulation; the sample npm lockfile is analyzed but is not installed or used by the recovery strategies.
 - Build a full digital twin; the current graph is a small, explicitly modeled dependency and business-activity graph.

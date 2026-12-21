@@ -13,4 +13,4 @@ This analysis describes the local demo shop only. It uses the components and ser
 
 The demo report uses an RTO threshold of **60 seconds** and an RPO threshold of **300 seconds**. The `rto_met` and `rpo_met` checks report whether a simulated recovery meets those configured thresholds. These are demo inputs, not service-level commitments or guarantees for a real shop.
 
-The design is inspired by PCA (business continuity planning) and PRA (recovery planning) ideas: identify dependent services, define recovery objectives, and verify recovery evidence before reopening. NIKO is a simplified MVP for one simulated shop. Recovery actions run on local sandbox copies; this analysis is not a production assessment.
+The analysis identifies dependent services, defines recovery objectives, and verifies recovery evidence before reopening. NIKO is a simplified MVP for one simulated shop. Recovery actions run on local sandbox copies; this analysis is not a production assessment.
