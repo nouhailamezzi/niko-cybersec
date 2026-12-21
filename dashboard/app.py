@@ -22,6 +22,18 @@ from niko.incident_spec import (
 from niko.runbook import generate_runbook
 from niko.shop.seed import DEFAULT_MISSING_ORDERS_IN_OLD_SNAPSHOT
 from explainer import explain, suggest_faults_from_description
+from guided_assistant import (
+    MAX_CHAT_CHARS,
+    MAX_INPUT_CHARS,
+    MAX_JUSTIFICATION_CHARS,
+    GuidedAssistantError,
+    answer_chat,
+    diagnose_problem,
+    export_guided_report_markdown,
+    generate_approved_guide,
+    prepare_user_text,
+    run_supported_tests,
+)
 FIXTURES = ROOT / "fixtures"
 REPORTS = ROOT / "reports"
 COLORS = {"GO":"#16834a", "NO-GO":"#bd3038", "RESTRICTED":"#c87816", "UNCERTAIN":"#687386"}
@@ -299,11 +311,283 @@ def render_impact(impact):
     st.plotly_chart(figure, width="stretch")
 
 st.set_page_config(page_title="NIKO | Recovery readiness", page_icon="🛡️", layout="wide")
-st.title("NIKO Recovery Readiness")
-st.caption("Enter an incident and review NIKO's recovery decision.")
+st.title("NIKO Guided Security Assistant")
+st.caption(
+    "Defensive guidance only. AI text is never executed, and fixed checks and rules "
+    "remain authoritative."
+)
+st.header("1. INPUT")
+problem_text = st.text_area(
+    "Describe the problem; optionally paste logs or your own research",
+    max_chars=MAX_INPUT_CHARS,
+    height=180,
+    key="guided_problem_text",
+)
+st.caption(
+    f"Maximum {MAX_INPUT_CHARS:,} characters. Emails and common credentials are masked "
+    "before Gemini receives text."
+)
+if st.button("Analyze problem", type="primary", key="guided_analyze"):
+    st.session_state.pop("guided_case", None)
+    st.session_state.pop("guided_error", None)
+    for key in (
+        "guided_option_choice",
+        "guided_approval_justification",
+        "guided_chat_question",
+    ):
+        st.session_state.pop(key, None)
+    try:
+        prepare_user_text(problem_text)
+        case, error = diagnose_problem(problem_text)
+        if error:
+            st.session_state["guided_error"] = error
+        elif case is not None:
+            case["testing"] = run_supported_tests(case["input"], case["diagnosis"])
+            case["approval"] = None
+            case["guide"] = None
+            case["guide_error"] = None
+            case["chat"] = []
+            st.session_state["guided_case"] = case
+    except GuidedAssistantError as exc:
+        st.session_state["guided_error"] = str(exc)
+if st.session_state.get("guided_error"):
+    st.error(st.session_state["guided_error"])
+
+guided_case = st.session_state.get("guided_case")
+if guided_case:
+    diagnosis = guided_case["diagnosis"]
+    st.header("2. DIAGNOSIS")
+    st.text(diagnosis["summary"])
+    if not diagnosis["likely_causes"]:
+        st.info("No likely cause was identified from the supplied text.")
+    for index, cause in enumerate(diagnosis["likely_causes"], start=1):
+        st.subheader(f"Possible cause {index} · {cause['confidence']:.0%} confidence")
+        st.caption("Unconfirmed hypothesis — this is not a verified finding.")
+        st.text(cause["cause"])
+        if cause["evidence"]:
+            st.markdown("**Evidence from the redacted input**")
+            for excerpt in cause["evidence"]:
+                st.code(excerpt)
+        else:
+            st.info("No direct evidence excerpt was supplied; confidence is only a hypothesis.")
+        st.markdown("**Missing information**")
+        st.text(", ".join(cause["missing_information"]) or "None listed.")
+        st.markdown("**Safe read-only check**")
+        st.text(cause["safe_read_only_check"])
+
+    st.header("3. SOLUTIONS")
+    for option in diagnosis["solutions"]:
+        st.text(f"{option['id']} · {option['title']}")
+        st.text(option["approach"])
+        st.caption(f"Mapped existing strategy: {option['strategy_id']}")
+        st.text("Pros: " + "; ".join(option["pros"]))
+        st.text("Cons: " + "; ".join(option["cons"]))
+        st.text(
+            f"Effort: {option['effort']} · Downtime: {option['downtime']} · "
+            f"Data-loss risk: {option['data_loss_risk']}"
+        )
+        st.text("Rollback approach: " + option["rollback"])
+
+    testing = guided_case["testing"]
+    st.header("4. TESTING")
+    st.subheader(f"Status: {testing['status']}")
+    st.caption(testing["label"])
+    st.text(testing["message"])
+    if testing["options"]:
+        st.info(
+            "The named fixed strategies were tested with existing sandbox checks and fixed "
+            "rules. AI solution text was not executed."
+        )
+        for result in testing["options"]:
+            st.markdown(
+                f"**{result['option_id']} · Strategy {result['strategy_id']}: "
+                f"{result['decision']}** · {result['duration_seconds']:.3f}s"
+            )
+            st.dataframe(
+                [
+                    {
+                        "Check": check["id"],
+                        "Status": check["status"].upper(),
+                        "Evidence": check["detail"],
+                    }
+                    for check in result["checks"]
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+    if testing["recommended_option_id"]:
+        recommended_option = next(
+            option
+            for option in diagnosis["solutions"]
+            if option["id"] == testing["recommended_option_id"]
+        )
+        st.success("Fixed rules select this tested option:")
+        st.text(
+            f"{recommended_option['id']} · {recommended_option['title']}. "
+            f"{testing['recommendation_reason']}"
+        )
+    elif testing.get("ai_suggested_option_id"):
+        suggested_option = next(
+            option
+            for option in diagnosis["solutions"]
+            if option["id"] == testing["ai_suggested_option_id"]
+        )
+        st.warning("AI advice, not tested; status is UNCERTAIN:")
+        st.text(
+            f"{suggested_option['id']} · {suggested_option['title']}. "
+            f"{testing.get('ai_suggestion_reason', '')}"
+        )
+    else:
+        st.warning(testing["recommendation_reason"])
+
+    st.header("5. APPROVAL")
+    options = diagnosis["solutions"]
+    recommended_id = testing.get("recommended_option_id") or testing.get(
+        "ai_suggested_option_id"
+    )
+    default_option_index = next(
+        (
+            index
+            for index, option in enumerate(options)
+            if option["id"] == recommended_id
+        ),
+        0,
+    )
+    selected_option_id = st.selectbox(
+        "Choose an option to approve",
+        [option["id"] for option in options],
+        index=default_option_index,
+        format_func=lambda option_id: next(
+            f"{option['id']} · {option['title']}"
+            for option in options
+            if option["id"] == option_id
+        ),
+        key="guided_option_choice",
+    )
+    if testing["status"] != "GO" or selected_option_id != testing.get(
+        "recommended_option_id"
+    ):
+        st.warning(
+            "Approval does not change an UNCERTAIN/NO-GO result or make an untested option safe. "
+            "Review the evidence and accept responsibility before requesting a guide."
+        )
+    justification = st.text_area(
+        "Approval justification",
+        max_chars=MAX_JUSTIFICATION_CHARS,
+        key="guided_approval_justification",
+    )
+    if st.button("Approve option and request guide", key="guided_approve"):
+        try:
+            redacted_justification = prepare_user_text(
+                justification,
+                limit=MAX_JUSTIFICATION_CHARS,
+            )
+        except GuidedAssistantError as exc:
+            st.error(str(exc))
+        else:
+            approval = {
+                "approved": True,
+                "option_id": selected_option_id,
+                "justification": redacted_justification,
+                "approved_at": datetime.now(timezone.utc)
+                .isoformat(timespec="seconds")
+                .replace("+00:00", "Z"),
+                "test_status_at_approval": testing["status"],
+            }
+            guided_case["approval"] = approval
+            guide, guide_error = generate_approved_guide(guided_case, approval)
+            guided_case["guide"] = guide
+            guided_case["guide_error"] = guide_error
+            st.session_state["guided_case"] = guided_case
+            st.rerun()
+
+    st.header("6. GUIDE")
+    approval = guided_case.get("approval")
+    if not approval:
+        st.info("A change checklist and assistant chat are available only after approval.")
+    elif guided_case.get("guide"):
+        guide = guided_case["guide"]
+        st.text(guide["scope"])
+        st.markdown("**Back up first**")
+        for backup in guide["backups"]:
+            st.text(f"- {backup}")
+        for index, step in enumerate(guide["steps"], start=1):
+            st.text(f"{index}. Change: {step['change']}")
+            st.text(f"Expected result: {step['expected_result']}")
+            st.text(f"Verify: {step['verification']}")
+            st.text(f"Rollback: {step['rollback']}")
+    elif guided_case.get("guide_error"):
+        st.warning(guided_case["guide_error"])
+        if st.button("Retry approved guide", key="guided_retry_guide"):
+            guide, guide_error = generate_approved_guide(guided_case, approval)
+            guided_case["guide"] = guide
+            guided_case["guide_error"] = guide_error
+            st.session_state["guided_case"] = guided_case
+            st.rerun()
+
+    if approval:
+        st.subheader("Ask the approved-guide assistant")
+        st.caption(
+            "It can explain current findings, test results, and the approved guide. "
+            "It cannot change the decision, approve changes, or execute text."
+        )
+        chat_question = st.text_area(
+            "Your question",
+            max_chars=MAX_CHAT_CHARS,
+            key="guided_chat_question",
+        )
+        if st.button("Ask assistant", key="guided_chat_send"):
+            try:
+                redacted_question = prepare_user_text(
+                    chat_question,
+                    limit=MAX_CHAT_CHARS,
+                )
+            except GuidedAssistantError as exc:
+                st.error(str(exc))
+            else:
+                answer, chat_error = answer_chat(
+                    redacted_question,
+                    guided_case,
+                    approval,
+                    guided_case.get("guide"),
+                )
+                if chat_error:
+                    st.error(chat_error)
+                elif answer:
+                    guided_case.setdefault("chat", []).extend(
+                        [
+                            {"role": "user", "text": redacted_question},
+                            {"role": "assistant", "text": answer},
+                        ]
+                    )
+                    st.session_state["guided_case"] = guided_case
+                    st.rerun()
+        for message in guided_case.get("chat", []):
+            st.text(
+                f"{'You' if message['role'] == 'user' else 'Assistant'}: "
+                f"{message['text']}"
+            )
+
+    st.header("7. REPORT")
+    st.download_button(
+        "Download guided security report",
+        data=export_guided_report_markdown(guided_case),
+        file_name="niko-guided-security-report.md",
+        mime="text/markdown",
+        key="guided_report_download",
+    )
+
+show_existing_dashboard = st.checkbox(
+    "Open existing fixed-strategy dashboard",
+    value=False,
+)
+if not show_existing_dashboard:
+    st.stop()
+
+st.subheader("Existing recovery analysis")
 report_path = st.session_state.get("incident_report_path")
 report, source, load_error = load_report(report_path)
-with st.sidebar:
+with st.sidebar.expander("Existing fixed-strategy controls", expanded=False):
     st.header("Describe the incident")
     st.caption("The description is a label only. Decisions use the fixed fault list and recovery checks.")
     example_names = list(SCENARIO_EXAMPLES)

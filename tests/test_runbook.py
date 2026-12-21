@@ -189,6 +189,11 @@ def test_runbook_includes_plan_source_rationale_and_timed_steps() -> None:
 def test_dashboard_exposes_recovery_runbook_download() -> None:
     app = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=30)
     app.run()
+    next(
+        item
+        for item in app.checkbox
+        if item.label == "Open existing fixed-strategy dashboard"
+    ).check().run()
 
     assert not app.exception
     download_labels = [button.label for button in app.get("download_button")]
@@ -222,6 +227,11 @@ def _dashboard_with_report(monkeypatch, report: dict) -> tuple[AppTest, list[dic
 
     app = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=30)
     app.run()
+    next(
+        item
+        for item in app.checkbox
+        if item.label == "Open existing fixed-strategy dashboard"
+    ).check().run()
     return app, generated_reports, generated_markdown
 
 

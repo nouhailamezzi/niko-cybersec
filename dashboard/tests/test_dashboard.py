@@ -14,6 +14,80 @@ import app
 from app import load_report
 from explainer import explain
 from streamlit.testing.v1 import AppTest
+import guided_assistant
+
+
+def _show_existing_dashboard(test_app):
+    checkbox = next(
+        item
+        for item in test_app.checkbox
+        if item.label == "Open existing fixed-strategy dashboard"
+    )
+    checkbox.check().run(timeout=30)
+    return test_app
+
+
+def _guided_case_for_ui(problem_text):
+    return {
+        "input": problem_text,
+        "diagnosis": {
+            "summary": "The input may indicate a recovery issue.",
+            "likely_causes": [
+                {
+                    "cause": "A confirmed order may be missing.",
+                    "confidence": 0.7,
+                    "status": "unconfirmed",
+                    "evidence": ["A confirmed order is missing."],
+                    "missing_information": ["The order's current status."],
+                    "safe_read_only_check": "Review the local transaction record.",
+                    "supported_fault": None,
+                }
+            ],
+            "solutions": [
+                {
+                    "id": "O1",
+                    "title": "Review restore point",
+                    "approach": "Compare the available restore evidence.",
+                    "strategy_id": "A",
+                    "pros": ["Uses a fixed recovery strategy."],
+                    "cons": ["May not restore recent transactions."],
+                    "effort": "low",
+                    "downtime": "unknown",
+                    "data_loss_risk": "unknown",
+                    "rollback": "Return to the recorded pre-change state.",
+                },
+                {
+                    "id": "O2",
+                    "title": "Verify journal recovery",
+                    "approach": "Review journal evidence before selecting a path.",
+                    "strategy_id": "C",
+                    "pros": ["Uses the verified recovery strategy."],
+                    "cons": ["Requires human review."],
+                    "effort": "medium",
+                    "downtime": "unknown",
+                    "data_loss_risk": "unknown",
+                    "rollback": "Return to the recorded pre-change state.",
+                },
+            ],
+            "recommended_option_id": "O2",
+            "recommendation_reason": "This is an untested AI suggestion.",
+        },
+        "testing": {
+            "status": "UNCERTAIN",
+            "label": "AI advice, not tested",
+            "message": "No supported fault was mapped.",
+            "options": [],
+            "recommended_option_id": None,
+            "recommendation_reason": "No test result is available.",
+            "ai_suggested_option_id": "O2",
+            "ai_suggestion_reason": "AI suggestion only.",
+        },
+        "approval": None,
+        "guide": None,
+        "guide_error": None,
+        "chat": [],
+    }
+
 
 def test_valid_report():
     report, source, error = load_report(ROOT / "fixtures" / "default.json")
@@ -268,11 +342,15 @@ def test_slow_demo_runs_project_cli_and_dependency_graph(monkeypatch):
         return subprocess.CompletedProcess(command, 0, stdout="complete", stderr="")
 
     monkeypatch.setattr(app.subprocess, "run", fake_run)
-    test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run()
+    test_app = _show_existing_dashboard(
+        AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run()
+    )
     next(
         item for item in test_app.selectbox if item.label == "Treatment"
     ).select("Fixed strategies A/B/C").run()
-    test_app.checkbox[0].check()
+    next(
+        item for item in test_app.checkbox if item.label == "Slow legacy demo mode"
+    ).check().run()
     next(button for button in test_app.button if button.label == "Run incident").click().run()
 
     run_calls = [(command, kwargs) for command, kwargs in calls if command[3:4] == ["run"]]
@@ -295,7 +373,9 @@ def test_incident_form_rejects_invalid_title_without_running_cli(monkeypatch):
     calls = []
     monkeypatch.setattr(app.subprocess, "run", lambda *args, **kwargs: calls.append(args))
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    test_app = _show_existing_dashboard(
+        AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    )
     next(item for item in test_app.text_input if item.label == "Incident title").set_value("")
     next(button for button in test_app.button if button.label == "Run incident").click().run(timeout=30)
 
@@ -306,7 +386,9 @@ def test_incident_form_rejects_invalid_title_without_running_cli(monkeypatch):
 
 def test_treatment_selector_and_fault_suggestion_require_confirmation(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    test_app = _show_existing_dashboard(
+        AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    )
 
     treatment = next(item for item in test_app.selectbox if item.label == "Treatment")
     assert treatment.options == [
@@ -341,9 +423,119 @@ def test_treatment_selector_and_fault_suggestion_require_confirmation(monkeypatc
     ).value == ["missing_transactions"]
 
 
-def test_new_report_views_render_from_fixtures(monkeypatch):
+def test_guided_screen_requires_approval_before_guide_or_chat(monkeypatch):
+    problem = "A confirmed order is missing."
+    generated_guides = []
+    monkeypatch.setattr(
+        guided_assistant,
+        "diagnose_problem",
+        lambda value: (_guided_case_for_ui(value), None),
+    )
+    monkeypatch.setattr(
+        guided_assistant,
+        "run_supported_tests",
+        lambda value, diagnosis: _guided_case_for_ui(value)["testing"],
+    )
+
+    def create_guide(case, approval):
+        generated_guides.append(approval)
+        return (
+            {
+                "scope": "A human-executed guide for the selected option.",
+                "backups": ["Save the current configuration."],
+                "steps": [
+                    {
+                        "change": "Review the approved recovery record.",
+                        "expected_result": "The selected record is confirmed.",
+                        "verification": "Compare the record with the trusted source.",
+                        "rollback": "Stop and return to the saved state.",
+                    }
+                ],
+            },
+            None,
+        )
+
+    monkeypatch.setattr(guided_assistant, "generate_approved_guide", create_guide)
+    monkeypatch.setattr(
+        guided_assistant,
+        "answer_chat",
+        lambda question, case, approval, guide: ("The guide is human-executed.", None),
+    )
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    assert test_app.title[0].value == "NIKO Guided Security Assistant"
+    assert test_app.header[0].value == "1. INPUT"
+    assert not any(item.label == "Your question" for item in test_app.text_area)
+
+    next(
+        item
+        for item in test_app.text_area
+        if item.label == "Describe the problem; optionally paste logs or your own research"
+    ).set_value(problem).run(timeout=30)
+    next(item for item in test_app.button if item.label == "Analyze problem").click().run(
+        timeout=30
+    )
+
+    assert not test_app.exception
+    assert generated_guides == []
+    assert any("Unconfirmed hypothesis" in item.value for item in test_app.caption)
+    assert any("AI advice, not tested" in item.value for item in test_app.caption)
+    assert not any(item.label == "Your question" for item in test_app.text_area)
+    assert not any(
+        "Review the approved recovery record" in item.value
+        for item in test_app.get("text")
+    )
+
+    next(
+        item for item in test_app.text_area if item.label == "Approval justification"
+    ).set_value("Reviewed the uncertainty.").run(timeout=30)
+    next(
+        item
+        for item in test_app.button
+        if item.label == "Approve option and request guide"
+    ).click().run(timeout=30)
+
+    assert not test_app.exception
+    assert len(generated_guides) == 1
+    assert generated_guides[0]["approved"] is True
+    assert any(item.label == "Your question" for item in test_app.text_area)
+    assert any(
+        "Review the approved recovery record"
+        in item.value
+        for item in test_app.get("text")
+    )
+    assert any(
+        item.label == "Download guided security report"
+        for item in test_app.download_button
+    )
+
+
+def test_guided_screen_shows_no_key_error_without_breaking_app(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    next(
+        item
+        for item in test_app.text_area
+        if item.label == "Describe the problem; optionally paste logs or your own research"
+    ).set_value("The service returned an error.").run(timeout=30)
+    next(item for item in test_app.button if item.label == "Analyze problem").click().run(
+        timeout=30
+    )
+
+    assert not test_app.exception
+    assert any("GEMINI_API_KEY is not configured" in item.value for item in test_app.error)
+    assert any(
+        item.label == "Open existing fixed-strategy dashboard"
+        for item in test_app.checkbox
+    )
+
+
+def test_new_report_views_render_from_fixtures(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    test_app = _show_existing_dashboard(
+        AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    )
 
     assert not test_app.exception
     expected_sections = {
@@ -415,7 +607,9 @@ def test_scenario_runs_through_dashboard_and_real_cli(
         return original_run(command, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", run_with_isolated_report)
-    test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    test_app = _show_existing_dashboard(
+        AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    )
     next(
         item for item in test_app.selectbox
         if item.label == "Quick examples"
