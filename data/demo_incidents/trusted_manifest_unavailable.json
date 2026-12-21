@@ -1,0 +1,10 @@
+{
+  "title": "Trusted order manifest unavailable",
+  "description": "The recovery team cannot access the trusted integrity manifest needed to verify confirmed orders.",
+  "faults": [
+    "manifest_missing"
+  ],
+  "rto_seconds": 120,
+  "rpo_seconds": 600,
+  "missing_orders_in_old_snapshot": 15
+}
