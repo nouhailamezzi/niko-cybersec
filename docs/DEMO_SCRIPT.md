@@ -18,37 +18,27 @@ Open the local Streamlit URL it prints.
 
 ## Walkthrough
 
-The quoted lines are the spoken narration; actions are stage directions. Setup and tests are outside the video.
+The quoted lines are the spoken narration; actions are stage directions. Keep setup and tests outside the video. The complete walkthrough is about 2:30.
 
-**0:00–0:10 · Boundary**
+**0:00–0:20 · Incident input**
 
-Action: Open the dashboard and show the incident input form.
-**Narration:** The incident is simulated inside a local sandbox. Recovery work - restores, journal replay, patching, and integrity checks - runs for real on sandbox copies. Nothing here cuts over production.
+Action: Enter an incident title and description, choose a fault from the fixed list, and set the Treatment to **AI planner**. Do not type a secret or show a terminal.
+**Narration:** I describe the incident and select simulated faults from a fixed list. The text is a label, not executable input. NIKO's AI planner can only propose the listed safe recovery actions; live AI output has not been tested with a real key, so this run may use the rules fallback.
 
-**0:10–0:55 · Incident input and decision**
+**0:20–1:15 · Plan, execution, and decision**
 
-Action: Use **Quick examples** to fill the form, or enter an incident title and description; choose the `vulnerable_restore` fault, click **Run incident**, and read the strategy cards.
-**Narration:** I can type an incident label or start from a quick example, then select faults from the fixed list. The description is only a label; it is never executed or interpreted. NIKO runs real recovery checks, then its fixed rules produce the decision. I review that evidence before deciding what to do.
+Action: Click **Run incident**. Show the plan rationale, source, ordered actions, and step timings, then show its decision and checks.
+**Narration:** The proposed plan runs step by step in an isolated sandbox copy. NIKO then runs its existing checks and fixed decision rules; those rules, not the AI, decide GO, NO-GO, or UNCERTAIN. If AI is unavailable or its output is invalid, the deterministic rules planner supplies the plan.
 
-**0:55–1:20 · Restore-point selector**
+**1:15–1:50 · Evidence and explanation**
 
-Action: Inspect a seeded point and its checks.
-**Narration:** This selector lets me inspect each seeded restore point and its checks. NIKO selects the newest clean point inside the retention window; this control is for inspection and does not change the selection.
+Action: Point to the check details and the explanation below the plan.
+**Narration:** I can inspect the evidence behind the outcome and read an optional evidence-constrained explanation. Free text is never executed, and the planner cannot alter the decision.
 
-**1:20–1:45 · Version advisor**
-
-Action: Show the roll-forward and downgrade options and recommendation.
-**Narration:** These roll-forward and downgrade candidates are tested in separate copies. The recommendation comes from their service-health and patch checks; it does not change the strategy decision.
-
-**1:45–2:15 · Impact graph**
-
-Action: Choose a component in **Simulate failure of...** and show affected nodes.
-**Narration:** I can simulate a component failure here and see which dependent services and business activities are affected. This is only a graph calculation; no real service is stopped.
-
-**2:15–2:45 · Human approval**
+**1:50–2:30 · Human approval**
 
 Action: Enter a justification and save the human decision.
-**Narration:** NIKO's GO is evidence for review, not automatic recovery authorization. I enter a justification and save my human decision; the record is local and does not execute a production cutover.
+**Narration:** GO means only that the configured checks passed in this simulation. I review the evidence and record a justified human decision; NIKO does not authorize or perform a production cutover.
 
 ## Recording checklist
 

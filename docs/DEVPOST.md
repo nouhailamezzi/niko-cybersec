@@ -8,11 +8,11 @@ After an incident, “the service is up” is not enough. Recovery can bring bac
 
 ## What it does
 
-NIKO runs three deterministic recovery strategies in an isolated local sandbox and evaluates service health, patch status, transaction integrity, access policies, a trusted manifest, and recovery objectives. It reports `GO`, `NO-GO`, `RESTRICTED`, or `UNCERTAIN`; missing evidence is not treated as a pass.
+NIKO offers legacy fixed strategies and AI- or rules-planned recovery. The AI planner proposes up to three plans from a fixed action library; each plan runs in an isolated sandbox copy. The existing seven checks and fixed decision rules determine `GO`, `NO-GO`, or `UNCERTAIN`; missing evidence is not treated as a pass. AI never decides.
 
-The dashboard lets a user enter an incident label, select faults from a fixed list, and set recovery objectives. Free text is never executed or interpreted; fixed decision rules evaluate the real checks produced by the selected faults. Quick examples fill the form from the six named scenarios. Users can inspect seeded restore points and tested package-version options, visualize modeled failure propagation, review additional inventory and continuity sections, download Markdown reports and runbooks, and save a justified human decision.
+The dashboard lets a user enter an incident label, select faults from a fixed list, set recovery objectives, and choose a treatment. Fault suggestions can be proposed from the fixed list but require user confirmation. Free text is never executed. Quick examples fill the form from the six named scenarios. Users can inspect seeded restore points and tested package-version options, visualize modeled failure propagation, review additional inventory and continuity sections, download Markdown reports and runbooks, and save a justified human decision.
 
-Optional Gemini explanations are constrained to evidence in the report and cannot change the deterministic decision. When no key is configured or a request fails, an offline template is used.
+The planner uses Gemini only to propose schema-validated plans from the fixed action library; a deterministic rules planner is the fallback for missing keys, errors, or invalid output. Optional Gemini explanations are constrained to report evidence and cannot change the fixed-rule decision. Live AI output has not been tested with a real key.
 
 ## How we built it
 
@@ -28,7 +28,7 @@ The scenarios, faults, restore-point ages, advisory examples, and sample npm inv
 
 The default results are A `NO-GO`, B `NO-GO`, and C `GO`. The injected C failures for an incompatible patch, vulnerable restore, missing transactions, or disabled policy produce `NO-GO`; missing trusted manifest evidence produces `UNCERTAIN`.
 
-This is a local MVP with one mini-shop recovery ecosystem and a simulated incident. A `GO` result only means the configured checks passed; it is not a guarantee of safe recovery or a substitute for human review.
+This is a local MVP with one mini-shop recovery ecosystem and fixed-list simulated faults. It does not handle arbitrary incidents. A `GO` result only means the configured checks passed; it is not a guarantee of safe recovery or a substitute for human review.
 
 ## Roadmap (not implemented)
 
