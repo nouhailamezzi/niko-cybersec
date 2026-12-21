@@ -86,6 +86,42 @@ def test_user_input_is_bounded_and_required():
         assistant.prepare_user_text("x" * (assistant.MAX_INPUT_CHARS + 1))
 
 
+def test_imported_logs_are_combined_with_source_names_and_bad_files_are_skipped():
+    combined, warnings = assistant.combine_problem_input(
+        "Checkout is failing.",
+        [
+            ("logs\\api.log", b"Order 41 returned 500 for sam@example.invalid."),
+            ("broken.log", b"\xff\xfe"),
+            ("proxy.log", b"GET /health returned 503."),
+        ],
+    )
+    redacted = assistant.prepare_user_text(combined)
+
+    assert "Imported log file: api.log" in redacted
+    assert "Order 41 returned 500" in redacted
+    assert "[REDACTED_EMAIL]" in redacted
+    assert "Imported log file: proxy.log" in redacted
+    assert "sam@example.invalid" not in redacted
+    assert len(warnings) == 1
+    assert "broken.log" in warnings[0]
+
+
+def test_imported_logs_share_the_input_limit_and_can_be_the_only_input():
+    combined, warnings = assistant.combine_problem_input(
+        "",
+        [("service.log", b"Service unavailable.")],
+    )
+
+    assert warnings == []
+    assert "Service unavailable." in combined
+    with pytest.raises(assistant.GuidedAssistantError, match="Combined.*limit"):
+        assistant.combine_problem_input(
+            "Description",
+            [("service.log", b"x" * 100)],
+            limit=50,
+        )
+
+
 def test_diagnosis_is_schema_validated_redacted_and_grounded(monkeypatch):
     calls = []
     user_text = "Order 41 returned 500. Contact sam@example.invalid password=demo-value."

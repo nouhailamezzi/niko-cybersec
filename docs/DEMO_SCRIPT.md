@@ -22,8 +22,8 @@ Keep the narration and actions to approximately 2:45. Do not paste real credenti
 
 **0:00–0:25 · Input**
 
-Action: Describe a fictional service/recovery problem and optionally paste a short synthetic log excerpt.
-**Narration:** This accepts problem descriptions and optional research as untrusted text. Inputs are length-limited, and common passwords, keys, bearer tokens, private keys, and emails are masked before the text is sent to Gemini.
+Action: Describe a fictional service/recovery problem and optionally import a short synthetic `.log` file.
+**Narration:** This accepts a problem description and optional imported logs as untrusted text. There is no need to paste logs; combined input is length-limited, and common passwords, keys, bearer tokens, private keys, and emails are masked before the text is sent to Gemini.
 
 **0:25–1:05 · Diagnosis and options**
 

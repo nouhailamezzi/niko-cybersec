@@ -471,7 +471,7 @@ def test_guided_screen_requires_approval_before_guide_or_chat(monkeypatch):
     next(
         item
         for item in test_app.text_area
-        if item.label == "Describe the problem; optionally paste logs or your own research"
+        if item.label == "Describe the problem"
     ).set_value(problem).run(timeout=30)
     next(item for item in test_app.button if item.label == "Analyze problem").click().run(
         timeout=30
@@ -511,13 +511,60 @@ def test_guided_screen_requires_approval_before_guide_or_chat(monkeypatch):
     )
 
 
+def test_guided_screen_imports_multiple_logs_without_pasting(monkeypatch):
+    imported_inputs = []
+
+    def diagnose_imported_text(value):
+        redacted = guided_assistant.prepare_user_text(value)
+        imported_inputs.append(redacted)
+        return _guided_case_for_ui(redacted), None
+
+    monkeypatch.setattr(guided_assistant, "diagnose_problem", diagnose_imported_text)
+    monkeypatch.setattr(
+        guided_assistant,
+        "run_supported_tests",
+        lambda value, diagnosis: _guided_case_for_ui(value)["testing"],
+    )
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    uploader = next(
+        item for item in test_app.file_uploader if item.label == "Import log files (optional)"
+    )
+    uploader.set_value(
+        [
+            (
+                "api.log",
+                b"Order 41 returned 500 for sam@example.invalid password=imported-secret",
+                "text/plain",
+            ),
+            ("proxy.log", b"GET /health returned 503.", "text/plain"),
+        ]
+    ).run(timeout=30)
+    next(
+        item for item in test_app.text_area if item.label == "Describe the problem"
+    ).set_value("Checkout is failing.").run(timeout=30)
+    next(item for item in test_app.button if item.label == "Analyze problem").click().run(
+        timeout=30
+    )
+
+    assert not test_app.exception
+    assert len(imported_inputs) == 1
+    assert "Imported log file: api.log" in imported_inputs[0]
+    assert "Imported log file: proxy.log" in imported_inputs[0]
+    assert "Order 41 returned 500" in imported_inputs[0]
+    assert "GET /health returned 503" in imported_inputs[0]
+    assert "sam@example.invalid" not in imported_inputs[0]
+    assert "imported-secret" not in imported_inputs[0]
+
+
 def test_guided_screen_shows_no_key_error_without_breaking_app(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
     next(
         item
         for item in test_app.text_area
-        if item.label == "Describe the problem; optionally paste logs or your own research"
+        if item.label == "Describe the problem"
     ).set_value("The service returned an error.").run(timeout=30)
     next(item for item in test_app.button if item.label == "Analyze problem").click().run(
         timeout=30

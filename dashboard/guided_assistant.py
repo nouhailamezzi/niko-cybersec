@@ -96,6 +96,51 @@ def prepare_user_text(value: Any, *, limit: int = MAX_INPUT_CHARS) -> str:
     return redact_sensitive_text(value.strip())
 
 
+def combine_problem_input(
+    description: str,
+    uploaded_logs: list[tuple[str, bytes]],
+    *,
+    limit: int = MAX_INPUT_CHARS,
+) -> tuple[str, list[str]]:
+    """Combine a description with optional UTF-8 logs while reporting unreadable files."""
+    parts = [description.strip()] if description.strip() else []
+    warnings: list[str] = []
+    for filename, content in uploaded_logs:
+        safe_name = redact_sensitive_text(
+            re.sub(
+                r"[\x00-\x1f\x7f]",
+                "_",
+                Path(filename.replace("\\", "/")).name,
+            )
+        )
+        if len(content) > limit * 4:
+            warnings.append(
+                f"Skipped {safe_name}: the file is too large to fit the input limit."
+            )
+            continue
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            warnings.append(f"Skipped {safe_name}: the file is not valid UTF-8 text.")
+            continue
+        if not text.strip():
+            warnings.append(f"Skipped {safe_name}: the file is empty.")
+            continue
+        parts.append(f"Imported log file: {safe_name}\n{text.strip()}")
+
+    combined = "\n\n".join(parts)
+    if not combined.strip():
+        message = "Describe the problem or import a text log before continuing."
+        if warnings:
+            message += " " + " ".join(warnings)
+        raise GuidedAssistantError(message)
+    if len(combined) > limit:
+        raise GuidedAssistantError(
+            f"Combined description and imported logs exceed the {limit:,}-character limit."
+        )
+    return combined, warnings
+
+
 def _sanitize_value(value: Any) -> Any:
     if isinstance(value, str):
         return redact_sensitive_text(value)

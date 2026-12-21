@@ -8,7 +8,7 @@ After an incident, “the service is up” is not enough. Recovery can bring bac
 
 ## What it does
 
-The main screen is a guided defensive troubleshooting flow. A user describes a problem and may paste synthetic logs or research. The bounded input is treated as untrusted; common passwords, keys, bearer tokens, private keys, and emails are masked before the request is sent to Gemini. Gemini returns schema-validated JSON with likely causes, confidence, exact evidence excerpts, missing information, read-only checks, and two or three solution options. Every cause is labeled an unconfirmed hypothesis.
+The main screen is a guided defensive troubleshooting flow. A user describes a problem and may import optional synthetic log files; logs do not need to be pasted into the description. The bounded input is treated as untrusted; common passwords, keys, bearer tokens, private keys, and emails are masked before the request is sent to Gemini. Gemini returns schema-validated JSON with likely causes, confidence, exact evidence excerpts, missing information, read-only checks, and two or three solution options. Every cause is labeled an unconfirmed hypothesis.
 
 Each solution maps to one distinct existing fixed strategy. If a cause has quoted evidence and maps to a supported fault, NIKO tests the fixed strategies in the local sandbox and displays their checks and fixed-rule results. Recommendations for tested options come only from those results. If the problem has no supported mapping, the options are labeled **AI advice, not tested**, the status is `UNCERTAIN`, and no test-based recommendation is made.
 

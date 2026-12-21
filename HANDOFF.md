@@ -3,7 +3,7 @@
 ## Current state
 
 - Active branch: `feature/guided-fix`.
-- The main dashboard is a guided defensive troubleshooting flow: bounded free-text input, masked before Gemini; schema-validated diagnosis; high-level options; sandbox tests for evidenced supported faults; human approval; an approval-gated guide/chat; and a redacted Markdown security report.
+- The main dashboard is a guided defensive troubleshooting flow: bounded free-text input with optional imported log files (no log pasting required), masked before Gemini; schema-validated diagnosis; high-level options; sandbox tests for evidenced supported faults; human approval; an approval-gated guide/chat; and a redacted Markdown security report.
 - Causes are always presented as unconfirmed hypotheses. Only fixed fault identifiers and existing strategies are tested; the existing checks and decision rules are unchanged. Unsupported issues remain `UNCERTAIN` and are labeled **AI advice, not tested**.
 - AI output is never executed. The existing fixed-strategy dashboard remains available separately.
 - Live Gemini diagnosis and chat output have not been tested with a real key. Never print, log, or commit a key.

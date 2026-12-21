@@ -28,6 +28,7 @@ from guided_assistant import (
     MAX_JUSTIFICATION_CHARS,
     GuidedAssistantError,
     answer_chat,
+    combine_problem_input,
     diagnose_problem,
     export_guided_report_markdown,
     generate_approved_guide,
@@ -317,15 +318,22 @@ st.caption(
     "remain authoritative."
 )
 st.header("1. INPUT")
-problem_text = st.text_area(
-    "Describe the problem; optionally paste logs or your own research",
+problem_description = st.text_area(
+    "Describe the problem",
     max_chars=MAX_INPUT_CHARS,
     height=180,
     key="guided_problem_text",
 )
+uploaded_logs = st.file_uploader(
+    "Import log files (optional)",
+    type=["log", "txt", "json", "jsonl", "out"],
+    accept_multiple_files=True,
+    key="guided_log_upload",
+)
 st.caption(
-    f"Maximum {MAX_INPUT_CHARS:,} characters. Emails and common credentials are masked "
-    "before Gemini receives text."
+    f"Optionally import log files; combined input is limited to "
+    f"{MAX_INPUT_CHARS:,} characters. "
+    "Emails and common credentials are masked before Gemini receives text."
 )
 if st.button("Analyze problem", type="primary", key="guided_analyze"):
     st.session_state.pop("guided_case", None)
@@ -337,6 +345,24 @@ if st.button("Analyze problem", type="primary", key="guided_analyze"):
     ):
         st.session_state.pop(key, None)
     try:
+        log_files = uploaded_logs or []
+        readable_uploads = []
+        oversized_upload_count = 0
+        for file in log_files:
+            if file.size > MAX_INPUT_CHARS * 4:
+                oversized_upload_count += 1
+            else:
+                readable_uploads.append((file.name, file.getvalue()))
+        problem_text, upload_warnings = combine_problem_input(
+            problem_description,
+            readable_uploads,
+        )
+        if oversized_upload_count:
+            st.warning(
+                f"Skipped {oversized_upload_count} log file(s) that exceed the input size limit."
+            )
+        for warning in upload_warnings:
+            st.warning(warning)
         prepare_user_text(problem_text)
         case, error = diagnose_problem(problem_text)
         if error:
