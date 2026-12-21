@@ -1,0 +1,8 @@
+{
+  "title": "Vulnerable dependency restored",
+  "description": "Recovery leaves the vulnerable dependency version in place.",
+  "faults": ["vulnerable_restore"],
+  "missing_orders_in_old_snapshot": 15,
+  "rto_seconds": 60,
+  "rpo_seconds": 300
+}

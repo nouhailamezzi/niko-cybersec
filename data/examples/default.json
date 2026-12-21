@@ -1,0 +1,8 @@
+{
+  "title": "Default recovery",
+  "description": "Evaluate the default recovery path without injected faults.",
+  "faults": [],
+  "missing_orders_in_old_snapshot": 15,
+  "rto_seconds": 60,
+  "rpo_seconds": 300
+}

@@ -20,6 +20,31 @@
       "minLength": 1,
       "description": "Scenario name executed to produce this report."
     },
+    "incident": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "description", "faults", "rto_seconds", "rpo_seconds"],
+      "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 80},
+        "description": {"type": "string", "maxLength": 500},
+        "faults": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "vulnerable_restore",
+              "missing_transactions",
+              "policy_disabled",
+              "manifest_missing",
+              "incompatible_patch"
+            ]
+          }
+        },
+        "rto_seconds": {"type": "number", "exclusiveMinimum": 0},
+        "rpo_seconds": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
     "generated_at": {
       "type": "string",
       "format": "date-time",

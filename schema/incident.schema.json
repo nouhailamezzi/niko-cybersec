@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://niko-cybersec.local/schema/incident.schema.json",
+  "title": "NIKO Incident Input",
+  "description": "User-provided incident labels and fixed simulation fault selections.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "description", "faults", "rto_seconds", "rpo_seconds"],
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "faults": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "vulnerable_restore",
+          "missing_transactions",
+          "policy_disabled",
+          "manifest_missing",
+          "incompatible_patch"
+        ]
+      }
+    },
+    "missing_orders_in_old_snapshot": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 120,
+      "default": 15
+    },
+    "rto_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "rpo_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  }
+}

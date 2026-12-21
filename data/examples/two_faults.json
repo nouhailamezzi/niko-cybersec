@@ -1,0 +1,8 @@
+{
+  "title": "Vulnerable restore with disabled policy",
+  "description": "Recovery retains the vulnerable dependency and disables admin export.",
+  "faults": ["vulnerable_restore", "policy_disabled"],
+  "missing_orders_in_old_snapshot": 15,
+  "rto_seconds": 60,
+  "rpo_seconds": 300
+}

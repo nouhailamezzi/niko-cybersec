@@ -26,11 +26,15 @@ from niko.continuity import derive_continuity
 from niko.constraints import build_rollback_plan, constraints_report, load_constraints
 from niko.decision import choose_recommended_strategy, evaluate_strategy_decision
 from niko.incident import simulate_ransomware_incident
+from niko.incident_spec import FAULT_DESCRIPTIONS, validate_incident_spec
 from niko.impact import build_impact
 from niko.restore_points import build_restore_points
 from niko.sbom import build_sbom
 from niko.schema_validation import validate_report
-from niko.shop.seed import seed_sandbox
+from niko.shop.seed import (
+    DEFAULT_MISSING_ORDERS_IN_OLD_SNAPSHOT,
+    seed_sandbox,
+)
 from niko.strategies import STRATEGY_EXECUTORS, StrategyFaults
 from niko.version_options import build_version_options
 
@@ -80,8 +84,8 @@ def list_scenarios() -> list[str]:
     return list(SCENARIOS.keys())
 
 
-def run_scenario(
-    scenario_name: str,
+def _run_spec(
+    spec: ScenarioSpec,
     *,
     sandbox_dir: Path = DEFAULT_SANDBOX_DIR,
     out_path: Path | None = None,
@@ -92,13 +96,10 @@ def run_scenario(
     advisories_path: Path = ADVISORIES_PATH,
     policy_baseline_path: Path = POLICY_BASELINE_PATH,
     schema_path: Path = REPORT_SCHEMA_PATH,
+    missing_orders_in_old_snapshot: int = DEFAULT_MISSING_ORDERS_IN_OLD_SNAPSHOT,
+    incident: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Seed sandbox, simulate incident, execute strategies A/B/C, check, decide, and validate."""
-    if scenario_name not in SCENARIOS:
-        available = ", ".join(list_scenarios())
-        raise ValueError(f"Unknown scenario '{scenario_name}'. Available scenarios: {available}")
-
-    spec = SCENARIOS[scenario_name]
     key = get_hmac_key(hmac_key)
     constraint_definitions = load_constraints(CONSTRAINTS_PATH)
 
@@ -107,6 +108,7 @@ def run_scenario(
         hmac_key=key,
         policy_baseline_path=policy_baseline_path,
         clean=True,
+        missing_orders_in_old_snapshot=missing_orders_in_old_snapshot,
     )
     simulate_ransomware_incident(layout)
 
@@ -189,6 +191,8 @@ def run_scenario(
         "recommended": recommended,
         "human_approval_required": True,
     }
+    if incident is not None:
+        report["incident"] = incident
     rollback_plan = build_rollback_plan(recommended)
     if rollback_plan is not None:
         report["rollback_plan"] = rollback_plan
@@ -200,6 +204,92 @@ def run_scenario(
         out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
     return report
+
+
+def run_scenario(
+    scenario_name: str,
+    *,
+    sandbox_dir: Path = DEFAULT_SANDBOX_DIR,
+    out_path: Path | None = None,
+    rto_seconds: float = DEFAULT_RTO_SECONDS,
+    rpo_seconds: float = DEFAULT_RPO_SECONDS,
+    slow: bool = False,
+    hmac_key: str | None = None,
+    advisories_path: Path = ADVISORIES_PATH,
+    policy_baseline_path: Path = POLICY_BASELINE_PATH,
+    schema_path: Path = REPORT_SCHEMA_PATH,
+) -> dict[str, Any]:
+    """Run one of the registered deterministic recovery scenarios."""
+    if scenario_name not in SCENARIOS:
+        available = ", ".join(list_scenarios())
+        raise ValueError(f"Unknown scenario '{scenario_name}'. Available scenarios: {available}")
+    return _run_spec(
+        SCENARIOS[scenario_name],
+        sandbox_dir=sandbox_dir,
+        out_path=out_path,
+        rto_seconds=rto_seconds,
+        rpo_seconds=rpo_seconds,
+        slow=slow,
+        hmac_key=hmac_key,
+        advisories_path=advisories_path,
+        policy_baseline_path=policy_baseline_path,
+        schema_path=schema_path,
+    )
+
+
+def run_incident(
+    incident: dict[str, Any],
+    *,
+    sandbox_dir: Path = DEFAULT_SANDBOX_DIR,
+    out_path: Path | None = None,
+    slow: bool = False,
+    hmac_key: str | None = None,
+    advisories_path: Path = ADVISORIES_PATH,
+    policy_baseline_path: Path = POLICY_BASELINE_PATH,
+    schema_path: Path = REPORT_SCHEMA_PATH,
+) -> dict[str, Any]:
+    """Run a validated incident using only its fixed-list fault selections."""
+    normalized = validate_incident_spec(incident)
+    selected_faults = set(normalized["faults"])
+    if selected_faults.difference(FAULT_DESCRIPTIONS):
+        unknown = ", ".join(sorted(selected_faults.difference(FAULT_DESCRIPTIONS)))
+        raise ValueError(f"Invalid incident spec: unknown fault(s): {unknown}")
+
+    strategy_faults = StrategyFaults(
+        incompatible_patch="incompatible_patch" in selected_faults,
+        vulnerable_restore="vulnerable_restore" in selected_faults,
+        drop_recent_confirmed=5 if "missing_transactions" in selected_faults else 0,
+        disable_policy_endpoint=(
+            "/admin/export" if "policy_disabled" in selected_faults else None
+        ),
+        manifest_missing="manifest_missing" in selected_faults,
+    )
+    spec = ScenarioSpec(
+        name="incident",
+        description="A user-submitted incident using fixed-list simulated faults.",
+        strategy_faults={"C": strategy_faults} if selected_faults else {},
+    )
+    report_incident = {
+        "title": normalized["title"],
+        "description": normalized["description"],
+        "faults": normalized["faults"],
+        "rto_seconds": float(normalized["rto_seconds"]),
+        "rpo_seconds": float(normalized["rpo_seconds"]),
+    }
+    return _run_spec(
+        spec,
+        sandbox_dir=sandbox_dir,
+        out_path=out_path,
+        rto_seconds=float(normalized["rto_seconds"]),
+        rpo_seconds=float(normalized["rpo_seconds"]),
+        slow=slow,
+        hmac_key=hmac_key,
+        advisories_path=advisories_path,
+        policy_baseline_path=policy_baseline_path,
+        schema_path=schema_path,
+        missing_orders_in_old_snapshot=normalized["missing_orders_in_old_snapshot"],
+        incident=report_incident,
+    )
 
 
 def default_report_path() -> Path:

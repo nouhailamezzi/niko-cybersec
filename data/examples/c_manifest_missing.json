@@ -1,0 +1,8 @@
+{
+  "title": "Trusted manifest missing",
+  "description": "The trusted manifest is unavailable during verification.",
+  "faults": ["manifest_missing"],
+  "missing_orders_in_old_snapshot": 15,
+  "rto_seconds": 60,
+  "rpo_seconds": 300
+}

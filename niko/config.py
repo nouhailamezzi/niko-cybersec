@@ -15,6 +15,7 @@ ADVISORIES_PATH = DATA_DIR / "advisories.json"
 POLICY_BASELINE_PATH = DATA_DIR / "policy_baseline.json"
 CONSTRAINTS_PATH = DATA_DIR / "constraints.json"
 REPORT_SCHEMA_PATH = SCHEMA_DIR / "report.schema.json"
+INCIDENT_SPEC_SCHEMA_PATH = SCHEMA_DIR / "incident.schema.json"
 
 DEFAULT_RTO_SECONDS = 60.0
 DEFAULT_RPO_SECONDS = 300.0

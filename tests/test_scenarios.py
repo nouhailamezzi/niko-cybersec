@@ -10,7 +10,8 @@ import pytest
 
 from niko import strategies
 from niko.cli import main as cli_main
-from niko.runner import list_scenarios, run_scenario
+from niko.incident_spec import SCENARIO_EXAMPLES
+from niko.runner import list_scenarios, run_incident, run_scenario
 from niko.schema_validation import validate_report
 
 TEST_HMAC_KEY = "scenario-test-hmac-key"
@@ -205,3 +206,97 @@ def test_cli_list_scenarios_and_run(tmp_path: Path, capsys: pytest.CaptureFixtur
     data = json.loads(out_path.read_text(encoding="utf-8"))
     validate_report(data)
     assert data["recommended"] == "C"
+
+
+@pytest.mark.parametrize(
+    ("scenario_name", "expected_c"),
+    [
+        ("default", "GO"),
+        ("c_incompatible_patch", "NO-GO"),
+        ("c_vulnerable_restore", "NO-GO"),
+        ("c_missing_transactions", "NO-GO"),
+        ("c_policy_disabled", "NO-GO"),
+        ("c_manifest_missing", "UNCERTAIN"),
+    ],
+)
+def test_named_scenario_decisions_are_preserved(
+    tmp_path: Path, scenario_name: str, expected_c: str
+) -> None:
+    report = run_scenario(
+        scenario_name,
+        sandbox_dir=tmp_path / scenario_name,
+        hmac_key=TEST_HMAC_KEY,
+    )
+    assert _strategy_map(report)["C"]["decision"] == expected_c
+
+
+@pytest.mark.parametrize(
+    ("example", "matching_scenario"),
+    [
+        ("c_vulnerable_restore", "c_vulnerable_restore"),
+        ("two_faults", "c_policy_disabled"),
+    ],
+)
+def test_incident_cli_c_decision_matches_named_fault_scenario(
+    tmp_path: Path, example: str, matching_scenario: str
+) -> None:
+    incident = (
+        {
+            **SCENARIO_EXAMPLES[example],
+            "rto_seconds": 60,
+            "rpo_seconds": 300,
+        }
+        if example in SCENARIO_EXAMPLES
+        else {
+            "title": "Combined faults",
+            "description": "Two fixed-list faults are selected.",
+            "faults": ["vulnerable_restore", "policy_disabled"],
+            "rto_seconds": 60,
+            "rpo_seconds": 300,
+        }
+    )
+    incident_path = tmp_path / f"{example}.json"
+    incident_path.write_text(json.dumps(incident), encoding="utf-8")
+    output_path = tmp_path / f"{example}-report.json"
+
+    exit_code = cli_main(
+        [
+            "run",
+            "--incident",
+            str(incident_path),
+            "--out",
+            str(output_path),
+            "--sandbox-dir",
+            str(tmp_path / f"{example}-sandbox"),
+        ]
+    )
+
+    assert exit_code == 0
+    report = json.loads(output_path.read_text(encoding="utf-8"))
+    named_report = run_scenario(
+        matching_scenario,
+        sandbox_dir=tmp_path / "named-sandbox",
+        hmac_key=TEST_HMAC_KEY,
+    )
+    assert _strategy_map(report)["C"]["decision"] == _strategy_map(named_report)["C"]["decision"]
+    assert report["incident"]["faults"] == incident["faults"]
+
+
+def test_incident_runner_uses_custom_snapshot_order_gap(tmp_path: Path) -> None:
+    incident = {
+        "title": "Smaller snapshot gap",
+        "description": "Custom old snapshot order count.",
+        "faults": [],
+        "missing_orders_in_old_snapshot": 3,
+        "rto_seconds": 60,
+        "rpo_seconds": 300,
+    }
+
+    report = run_incident(
+        incident,
+        sandbox_dir=tmp_path / "sandbox",
+        hmac_key=TEST_HMAC_KEY,
+    )
+
+    strategy_b = _strategy_map(report)["B"]
+    assert strategy_b["metrics"]["orders_lost"] == 3
