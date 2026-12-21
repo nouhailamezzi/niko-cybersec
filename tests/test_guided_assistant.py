@@ -66,13 +66,15 @@ def _mock_genai(monkeypatch, response_or_error, calls=None):
 def test_redaction_masks_emails_passwords_bearers_and_known_key_shapes():
     masked = assistant.redact_sensitive_text(
         "contact sam@example.invalid password=demo-value "
-        "Authorization: Bearer abc.def token=sample-token"
+        "Authorization: Bearer abc.def token=sample-token "
+        'and {"apiKey":"json-value"}'
     )
 
     assert "sam@example.invalid" not in masked
     assert "demo-value" not in masked
     assert "abc.def" not in masked
     assert "sample-token" not in masked
+    assert "json-value" not in masked
     assert "[REDACTED_EMAIL]" in masked
     assert masked.count("[REDACTED]") >= 3
 
@@ -160,7 +162,7 @@ def test_unsupported_issue_is_uncertain_and_never_runs_sandbox(monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("sandbox must not run without an evidenced supported fault")
 
-    monkeypatch.setattr(assistant, "run_incident", forbidden)
+    monkeypatch.setattr(assistant.subprocess, "run", forbidden)
 
     testing = assistant.run_supported_tests("A service is slow.", diagnosis)
 
@@ -250,6 +252,7 @@ def test_chat_uses_approved_context_redacts_question_and_cannot_mutate_state(
     assert answer == response["answer"]
     assert "sam@example.invalid" not in calls[0][1]
     assert "approved_guide" in calls[0][1]
+    assert "recent_conversation" in calls[0][1]
     assert "decision_changed" in calls[0][1]
 
 
