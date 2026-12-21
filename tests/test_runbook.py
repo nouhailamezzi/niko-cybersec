@@ -148,6 +148,44 @@ def test_runbook_renders_incident_labels_as_literal_text() -> None:
     assert "- Description: \\[text\\]\\(https://example\\.invalid\\)" in markdown
 
 
+def test_runbook_includes_plan_source_rationale_and_timed_steps() -> None:
+    markdown = generate_runbook(
+        {
+            "strategies": [
+                {
+                    "id": "P1",
+                    "name": "Rules recovery plan",
+                    "decision": "GO",
+                    "reasons": [],
+                    "source": "rules",
+                    "rationale": "Restore an observed clean snapshot.",
+                    "steps": [
+                        {
+                            "action": "restore_snapshot",
+                            "params": {"snapshot_id": "snapshot_latest"},
+                        }
+                    ],
+                    "step_log": [
+                        {
+                            "action": "restore_snapshot",
+                            "result": "Restored snapshot_latest",
+                            "seconds": 0.1,
+                        }
+                    ],
+                }
+            ],
+            "recommended": "P1",
+        }
+    )
+
+    assert "## Proposed recovery plans" in markdown
+    assert "- Source: rules" in markdown
+    assert "- Rationale: Restore an observed clean snapshot\\." in markdown
+    assert "`restore_snapshot`" in markdown
+    assert "Restored snapshot_latest" in markdown
+    assert "0.1 seconds" in markdown
+
+
 def test_dashboard_exposes_recovery_runbook_download() -> None:
     app = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=30)
     app.run()

@@ -81,3 +81,41 @@ def test_incident_labels_are_rendered_as_literal_text() -> None:
 
     assert "- Title: \\# &lt;b&gt;Incident&lt;/b&gt;" in markdown
     assert "- Description: \\[text\\]\\(https://example\\.invalid\\)" in markdown
+
+
+def test_markdown_export_includes_plan_source_rationale_and_step_log() -> None:
+    markdown = export_report_markdown(
+        {
+            "strategies": [
+                {
+                    "id": "P1",
+                    "name": "Rules recovery plan",
+                    "decision": "GO",
+                    "duration_seconds": 0.4,
+                    "checks": [],
+                    "metrics": {},
+                    "reasons": [],
+                    "source": "rules",
+                    "rationale": "Restore an observed clean snapshot.",
+                    "steps": [
+                        {
+                            "action": "restore_snapshot",
+                            "params": {"snapshot_id": "snapshot_latest"},
+                        }
+                    ],
+                    "step_log": [
+                        {
+                            "action": "restore_snapshot",
+                            "result": "Restored snapshot_latest",
+                            "seconds": 0.1,
+                        }
+                    ],
+                }
+            ]
+        }
+    )
+
+    assert "- Planner source: rules" in markdown
+    assert "- Rationale: Restore an observed clean snapshot\\." in markdown
+    assert "| 1 | restore_snapshot |" in markdown
+    assert "Restored snapshot_latest" in markdown

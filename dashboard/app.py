@@ -21,6 +21,7 @@ from niko.incident_spec import (
 )
 from niko.runbook import generate_runbook
 from niko.shop.seed import DEFAULT_MISSING_ORDERS_IN_OLD_SNAPSHOT
+from explainer import explain, suggest_faults_from_description
 FIXTURES = ROOT / "fixtures"
 REPORTS = ROOT / "reports"
 COLORS = {"GO":"#16834a", "NO-GO":"#bd3038", "RESTRICTED":"#c87816", "UNCERTAIN":"#687386"}
@@ -324,6 +325,25 @@ with st.sidebar:
         st.session_state["loaded_incident_example"] = selected_example
     title = st.text_input("Incident title", max_chars=80, key="incident_title")
     description = st.text_area("Incident description", max_chars=500, key="incident_description")
+    if st.button("Suggest faults from my description"):
+        suggested_faults, suggestion_source = suggest_faults_from_description(description)
+        st.session_state["suggested_faults"] = suggested_faults
+        st.session_state["suggested_faults_source"] = suggestion_source
+        st.session_state["suggested_faults_review"] = suggested_faults
+    suggested_faults = st.session_state.get("suggested_faults")
+    if isinstance(suggested_faults, list):
+        source_label = st.session_state.get("suggested_faults_source", "keywords")
+        st.caption(f"Fault suggestion source: {source_label}. Confirm before applying.")
+        st.multiselect(
+            "Confirm suggested faults",
+            options=list(FAULT_DESCRIPTIONS),
+            format_func=lambda fault: f"{fault} — {FAULT_DESCRIPTIONS[fault]}",
+            key="suggested_faults_review",
+        )
+        if st.button("Use suggested faults"):
+            st.session_state["incident_faults"] = st.session_state[
+                "suggested_faults_review"
+            ]
     faults = st.multiselect(
         "Faults to simulate",
         options=list(FAULT_DESCRIPTIONS),
@@ -349,7 +369,17 @@ with st.sidebar:
         step=1,
         key="incident_missing_orders",
     )
-    slow_demo = st.checkbox("Slow demo mode")
+    treatment_labels = {
+        "AI planner": "ai",
+        "Rules planner": "rules",
+        "Fixed strategies A/B/C": "legacy",
+    }
+    treatment_label = st.selectbox("Treatment", list(treatment_labels))
+    treatment = treatment_labels[treatment_label]
+    slow_demo = st.checkbox(
+        "Slow legacy demo mode",
+        disabled=treatment != "legacy",
+    )
     if st.button("Run incident", type="primary", width="stretch"):
         incident_input = {
             "title": title,
@@ -379,6 +409,8 @@ with st.sidebar:
                 "run",
                 "--incident",
                 str(incident_path),
+                "--planner",
+                treatment,
                 "--out",
                 str(output_path),
                 "--sandbox-dir",
@@ -407,14 +439,13 @@ with st.sidebar:
                 st.error(f"Could not run backend CLI: {exc}")
 st.caption(f"Report source: `{source}`" + (f" · latest report unavailable ({load_error})" if load_error else ""))
 st.warning("GO means the configured checks passed. A human makes the final decision.")
-from explainer import explain
 strategies = report.get("strategies", [])
 incident = report.get("incident")
 if isinstance(incident, dict):
     st.subheader("Incident")
     st.text(incident.get("title", ""))
     st.text(incident.get("description", ""))
-cols = st.columns(3)
+cols = st.columns(min(3, max(1, len(strategies))))
 for col, strategy in zip(cols, strategies):
     with col:
         decision = strategy.get("decision", "UNCERTAIN")
@@ -422,6 +453,24 @@ for col, strategy in zip(cols, strategies):
         col.markdown(f"<span style='background:{COLORS.get(decision,COLORS['UNCERTAIN'])};color:white;padding:5px 12px;border-radius:14px;font-weight:700'>{decision}</span>", unsafe_allow_html=True)
         col.write("")
         col.dataframe([{"Check":c.get("id","?"),"Critical":c.get("critical",False),"Status":c.get("status","error").upper(),"Detail":c.get("detail","No detail")} for c in strategy.get("checks",[])], width="stretch", hide_index=True)
+        source = strategy.get("source")
+        if source:
+            rationale_origin = "rules-generated" if source == "rules" else "AI-generated"
+            col.caption(f"Source: {source} · {rationale_origin} rationale")
+            col.text(strategy.get("rationale", ""))
+            col.dataframe(
+                [
+                    {"Step": index, "Action": step.get("action"), "Parameters": step.get("params", {})}
+                    for index, step in enumerate(strategy.get("steps", []), start=1)
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+            col.dataframe(
+                strategy.get("step_log", []),
+                width="stretch",
+                hide_index=True,
+            )
         explanation, origin = explain(strategy)
         col.caption(f"Explanation · {origin}")
         col.write(explanation)

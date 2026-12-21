@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import json
 import re
 from typing import Any
 
@@ -84,6 +85,31 @@ def export_report_markdown(report: dict[str, Any]) -> str:
                 "",
             ]
         )
+        if isinstance(strategy.get("steps"), list):
+            step_log = strategy.get("step_log", [])
+            if not isinstance(step_log, list):
+                step_log = []
+            lines.extend(
+                [
+                    f"- Planner source: {_cell(strategy.get('source'))}",
+                    f"- Rationale: {markdown_label(strategy.get('rationale'))}",
+                    "",
+                    *_table(
+                        ["Step", "Action", "Parameters", "Result", "Seconds"],
+                        [
+                            [
+                                index,
+                                step.get("action"),
+                                json.dumps(step.get("params", {}), sort_keys=True),
+                                step_log[index - 1].get("result") if index <= len(step_log) else "-",
+                                step_log[index - 1].get("seconds") if index <= len(step_log) else "-",
+                            ]
+                            for index, step in enumerate(strategy["steps"], start=1)
+                        ],
+                    ),
+                    "",
+                ]
+            )
         metrics = strategy.get("metrics", {})
         if metrics:
             lines.extend(

@@ -262,6 +262,41 @@ def _append_optional_sections(lines: list[str], report: dict[str, Any]) -> None:
         lines.append("")
 
 
+def _append_plans(lines: list[str], strategies: list[dict[str, Any]]) -> None:
+    plans = [strategy for strategy in strategies if isinstance(strategy.get("steps"), list)]
+    if not plans:
+        return
+    lines.extend(["## Proposed recovery plans", ""])
+    for plan in plans:
+        step_log = plan.get("step_log", [])
+        if not isinstance(step_log, list):
+            step_log = []
+        lines.extend(
+            [
+                f"### {_cell(plan.get('id'))} — {_cell(plan.get('name'))}",
+                "",
+                f"- Source: {_cell(plan.get('source'))}",
+                f"- Rationale: {markdown_label(plan.get('rationale'))}",
+                "",
+                "Ordered actions:",
+                "",
+            ]
+        )
+        for index, step in enumerate(plan["steps"], start=1):
+            if not isinstance(step, dict):
+                continue
+            log_entry = step_log[index - 1] if index <= len(step_log) else {}
+            if not isinstance(log_entry, dict):
+                log_entry = {}
+            params = json.dumps(step.get("params", {}), sort_keys=True)
+            lines.append(
+                f"{index}. `{_cell(step.get('action'))}` ({_cell(params)}) — "
+                f"{_cell(log_entry.get('result'))}; "
+                f"{_cell(log_entry.get('seconds'))} seconds."
+            )
+        lines.append("")
+
+
 def generate_runbook(report: dict[str, Any]) -> str:
     """Turn a NIKO report dictionary into a Markdown recovery runbook."""
     if not isinstance(report, dict):
@@ -283,6 +318,8 @@ def generate_runbook(report: dict[str, Any]) -> str:
         "## Strategy decisions",
         "",
     ]
+    if "repair_rounds" in report:
+        lines.insert(9, f"- Planner repair rounds: {_cell(report['repair_rounds'])}")
     incident = report.get("incident")
     if isinstance(incident, dict):
         lines.extend(
@@ -307,7 +344,9 @@ def generate_runbook(report: dict[str, Any]) -> str:
             ]
         )
     lines.extend(_table(["Strategy", "Decision", "Reasons"], rows))
-    lines.extend(["", "## Recovery recommendation", ""])
+    lines.append("")
+    _append_plans(lines, strategies)
+    lines.extend(["## Recovery recommendation", ""])
 
     recommended = report.get("recommended")
     chosen = next(
