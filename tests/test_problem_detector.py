@@ -25,10 +25,55 @@ def test_log_rules_scan_full_bounded_file_and_report_line_and_severity():
     by_source = {item["source"].split(": ")[-1]: item for item in result["findings"]}
     assert by_source["repeated failed logins"]["line"] == 15_001
     assert by_source["repeated failed logins"]["severity"] == "High"
-    assert by_source["admin access"]["line"] == 15_004
+    admin_attempt = next(
+        item
+        for item in result["findings"]
+        if item["source"] == "Fixed log rule: admin endpoint access attempt"
+    )
+    assert admin_attempt["line"] == 15_004
+    assert "attempt" in admin_attempt["problem"]
+    assert "access is not confirmed" in admin_attempt["problem"]
+    assert admin_attempt["status"] == "suspected"
     assert by_source["server errors"]["line"] == 15_005
     assert by_source["database corruption"]["line"] == 15_006
-    assert all(item["status"] == "confirmed" for item in result["findings"])
+    assert by_source["repeated failed logins"]["status"] == "suspected"
+    assert by_source["server errors"]["status"] == "suspected"
+    assert by_source["database corruption"]["status"] == "confirmed"
+
+
+def test_log_rules_ignore_negated_and_healthy_lines_and_suspect_keywords():
+    result = detector.detect_uploaded_files(
+        [
+            (
+                "status.log",
+                b"database corruption check: none found\n"
+                b"GET /admin/status health check passed\n"
+                b"database corruption mentioned in a ticket\n"
+                b"database corruption detected by sqlite\n"
+                b"0 failed login attempts were found\n"
+                b"server errors: none\n",
+            )
+        ],
+        osv_query=lambda queries: [{"vulns": []} for _ in queries],
+    )
+
+    findings_by_line = {item["line"]: item for item in result["findings"]}
+    assert set(findings_by_line) == {3, 4}
+    assert findings_by_line[3]["status"] == "suspected"
+    assert findings_by_line[4]["status"] == "confirmed"
+
+
+def test_denied_admin_request_is_a_suspected_attempt_not_access():
+    result = detector.detect_uploaded_files(
+        [("access.log", b"GET /admin/settings HTTP/1.1 403 Forbidden\n")],
+        osv_query=lambda queries: [{"vulns": []} for _ in queries],
+    )
+
+    finding = result["findings"][0]
+    assert finding["status"] == "suspected"
+    assert finding["source"] == "Fixed log rule: admin endpoint access attempt"
+    assert "attempt" in finding["problem"]
+    assert "not confirmed" in finding["problem"]
 
 
 def test_dependency_files_query_osv_and_report_source_lines():
@@ -47,17 +92,31 @@ def test_dependency_files_query_osv_and_report_source_lines():
     def osv_query(queries):
         query_calls.extend(queries)
         return [
-            {
-                "vulns": [
-                    {"id": "OSV-TEST-1", "summary": "Test package issue"}
-                ]
-            },
-            {
-                "vulns": [
-                    {"id": "OSV-TEST-2", "summary": "Test npm issue"}
-                ]
-            },
+            {"vulns": [{"id": "OSV-TEST-1", "modified": "2026-01-01T00:00:00Z"}]},
+            {"vulns": [{"id": "OSV-TEST-2", "modified": "2026-01-01T00:00:00Z"}]},
         ]
+
+    detail_calls = []
+
+    def osv_vulnerability_query(vulnerability_id):
+        detail_calls.append(vulnerability_id)
+        return {
+            "id": vulnerability_id,
+            "summary": f"Details for {vulnerability_id}",
+            "database_specific": {"severity": "HIGH"},
+            "affected": [
+                {
+                    "ranges": [
+                        {
+                            "events": [
+                                {"introduced": "0"},
+                                {"fixed": "1.2.3"},
+                            ]
+                        }
+                    ]
+                }
+            ],
+        }
 
     result = detector.detect_uploaded_files(
         [
@@ -65,18 +124,75 @@ def test_dependency_files_query_osv_and_report_source_lines():
             ("package-lock.json", package_lock),
         ],
         osv_query=osv_query,
+        osv_vulnerability_query=osv_vulnerability_query,
     )
 
-    assert result["source_used"] == "OSV API"
+    assert "OSV querybatch/details" in result["source_used"]
+    assert "demo advisories (data/advisories.json)" in result["source_used"]
     assert [(query["package"]["ecosystem"], query["version"]) for query in query_calls] == [
         ("PyPI", "1.0.0"),
         ("npm", "1.0.0"),
     ]
-    findings_by_file = {item["file"]: item for item in result["findings"]}
-    assert findings_by_file["requirements.txt"]["line"] == 2
-    assert findings_by_file["package-lock.json"]["line"] == 5
-    assert all(item["status"] == "confirmed" for item in result["findings"])
-    assert all(item["source"] == "OSV API" for item in result["findings"])
+    assert detail_calls == ["OSV-TEST-1", "OSV-TEST-2"]
+    osv_findings = [item for item in result["findings"] if item["source"].startswith("OSV:")]
+    demo_findings = [
+        item for item in result["findings"] if item["source"].startswith("Demo data:")
+    ]
+    assert len(osv_findings) == len(demo_findings) == 2
+    assert {item["file"]: item["line"] for item in osv_findings} == {
+        "requirements.txt": 2,
+        "package-lock.json": 5,
+    }
+    assert all(item["summary"].startswith("Details for OSV-TEST") for item in osv_findings)
+    assert all(item["severity"] == "HIGH" for item in osv_findings)
+    assert all(item["fixed_version"] == "1.2.3" for item in osv_findings)
+    assert all(item["status"] == "confirmed" for item in osv_findings)
+    assert all(item["status"] == "suspected" for item in demo_findings)
+    assert all("Demo advisory" in item["problem"] for item in demo_findings)
+
+
+def test_missing_osv_detail_fields_are_reported_as_unknown():
+    result = detector.detect_uploaded_files(
+        [("requirements.txt", b"unknown-package==1.0.0\n")],
+        osv_query=lambda queries: [{"vulns": [{"id": "OSV-MISSING-FIELDS"}]}],
+        osv_vulnerability_query=lambda vulnerability_id: {"id": vulnerability_id},
+    )
+
+    finding = result["findings"][0]
+    assert finding["summary"] == "unknown"
+    assert finding["severity"] == "unknown"
+    assert finding["fixed_version"] == "unknown"
+    assert "unknown" in finding["problem"]
+
+
+def test_osv_vulnerability_details_use_get_and_a_timeout(monkeypatch):
+    observed = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return b'{"id":"OSV-TEST"}'
+
+    def fake_urlopen(request, timeout):
+        observed["method"] = request.get_method()
+        observed["url"] = request.full_url
+        observed["timeout"] = timeout
+        return Response()
+
+    monkeypatch.setattr(detector, "urlopen", fake_urlopen)
+    details = detector._query_osv_vulnerability("OSV-TEST")
+
+    assert details == {"id": "OSV-TEST"}
+    assert observed == {
+        "method": "GET",
+        "url": detector.OSV_VULNERABILITY_URL + "OSV-TEST",
+        "timeout": detector.OSV_TIMEOUT_SECONDS,
+    }
 
 
 def test_osv_offline_uses_local_advisories(tmp_path):
@@ -87,10 +203,12 @@ def test_osv_offline_uses_local_advisories(tmp_path):
                 {
                     "id": "LOCAL-1",
                     "ecosystem": "PyPI",
+                    "synthetic": True,
                     "package": "vulnerable-lib",
                     "vulnerable_versions": ["1.0.0"],
                     "severity": "critical",
                     "summary": "Local test advisory",
+                    "fixed_version": "1.2.0",
                 }
             ]
         ),
@@ -103,10 +221,14 @@ def test_osv_offline_uses_local_advisories(tmp_path):
         advisory_path=advisory_path,
     )
 
-    assert result["source_used"] == "Local data/advisories.json (OSV API unavailable)."
-    assert any("Online OSV data was unavailable" in item for item in result["warnings"])
-    assert result["findings"][0]["source"] == "Local data/advisories.json"
+    assert result["source_used"] == (
+        "OSV unavailable; demo advisories (data/advisories.json) checked."
+    )
+    assert any("OSV query failed" in item for item in result["warnings"])
+    assert result["findings"][0]["source"] == "Demo data: data/advisories.json"
     assert result["findings"][0]["severity"] == "Critical"
+    assert result["findings"][0]["status"] == "suspected"
+    assert result["findings"][0]["fixed_version"] == "1.2.0"
 
 
 def test_invalid_manifest_does_not_block_log_checks_and_limits_are_reported():

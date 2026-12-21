@@ -92,7 +92,7 @@ def test_selected_detector_evidence_is_redacted_before_diagnosis():
         [
             {
                 "severity": "High",
-                "status": "confirmed",
+                "status": "suspected",
                 "problem": "A login event contains password=private-value.",
                 "file": "api.log",
                 "line": 4,
@@ -346,18 +346,22 @@ def test_guided_markdown_report_contains_redacted_decision_approval_and_guide():
     case = {
         "input": "Contact [REDACTED_EMAIL] to review **recovery**.",
         "detection": {
-            "source_used": "Local data/advisories.json (OSV API unavailable).",
+            "source_used": (
+                "OSV querybatch/details + demo advisories (data/advisories.json)"
+            ),
             "checked_files": ["requirements.txt"],
             "nothing_detected": False,
             "findings": [
                 {
-                    "problem": "vulnerable-lib 1.0.0 matches a local advisory.",
+                    "problem": "Demo advisory LOCAL-1: vulnerable-lib 1.0.0.",
                     "file": "requirements.txt",
                     "line": 2,
                     "severity": "Critical",
-                    "status": "confirmed",
-                    "source": "Local data/advisories.json",
+                    "status": "suspected",
+                    "source": "Demo data: data/advisories.json",
                     "evidence": "vulnerable-lib==1.0.0",
+                    "summary": "Synthetic test advisory.",
+                    "fixed_version": "1.2.1",
                     "selected": True,
                 }
             ],
@@ -414,7 +418,10 @@ def test_guided_markdown_report_contains_redacted_decision_approval_and_guide():
     assert "NIKO Guided Security Report" in markdown
     assert "REDACTED\\_EMAIL" in markdown
     assert "AI suspicion, not confirmed" in markdown
-    assert r"Local data/advisories\.json" in markdown
+    assert r"Demo data: data/advisories\.json" in markdown
+    assert "OSV querybatch/details" in markdown
+    assert r"Summary: Synthetic test advisory\." in markdown
+    assert "Fixed version: 1\\.2\\.1" in markdown
     assert r"requirements\.txt:2" in markdown
     assert "Other log patterns were not checked" in markdown
     assert "Tested in the local sandbox" in markdown

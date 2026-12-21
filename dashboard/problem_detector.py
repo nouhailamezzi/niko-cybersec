@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 import re
 from http.client import HTTPException
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 if __package__:
@@ -18,6 +19,7 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 ADVISORIES_PATH = ROOT / "data" / "advisories.json"
 OSV_QUERY_BATCH_URL = "https://api.osv.dev/v1/querybatch"
+OSV_VULNERABILITY_URL = "https://api.osv.dev/v1/vulns/"
 MAX_DETECTION_FILE_BYTES = 1_000_000
 OSV_BATCH_SIZE = 1_000
 OSV_TIMEOUT_SECONDS = 8
@@ -38,6 +40,10 @@ _ADMIN_ACCESS = re.compile(
     r"\badmin(?:istrator)?\b.{0,50}\b(?:accessed|request|login|endpoint)\b)",
     re.IGNORECASE,
 )
+_ADMIN_DENIED = re.compile(
+    r"(?:^|\s)(?:401|403)\b|\b(?:denied|forbidden|blocked|unauthorized)\b",
+    re.IGNORECASE,
+)
 _SERVER_ERROR = re.compile(
     r"(?:\b(?:returned|response|status|HTTP)\s*(?:code\s*)?[=:]?\s*5\d{2}\b|"
     r"\bHTTP/\d(?:\.\d)?\s+5\d{2}\b|[\"']\s*5\d{2}\b|"
@@ -49,6 +55,35 @@ _DATABASE_CORRUPTION = re.compile(
     r"database.{0,50}\b(?:corrupt(?:ed|ion)?|malformed|checksum mismatch)\b|"
     r"\b(?:corrupt(?:ed|ion)?|malformed).{0,50}database\b|"
     r"\bintegrity check failed\b)",
+    re.IGNORECASE,
+)
+_EXPLICIT_DATABASE_ERROR = re.compile(
+    r"(?:database disk image is malformed|"
+    r"(?:database|sqlite).{0,50}\b(?:corrupt(?:ed)?|corruption detected|"
+    r"malformed|checksum mismatch|integrity check failed)\b|"
+    r"\b(?:corrupt(?:ed)?|corruption detected|malformed|checksum mismatch|"
+    r"integrity check failed).{0,50}\b(?:database|sqlite)\b)",
+    re.IGNORECASE,
+)
+_NEGATION_SUBJECT = re.compile(
+    r"\b(?:failed|failure|invalid|unsuccessful|login|log[- ]?in|auth(?:entication)?|"
+    r"password|admin|access|server error|5\d{2}|database|db|corrupt(?:ion|ed)?|"
+    r"malformed|checksum mismatch|integrity check)\b",
+    re.IGNORECASE,
+)
+_NEGATION_PREFIX = re.compile(
+    r"\b(?:no|none|not|without|never|zero|negative|0)\b",
+    re.IGNORECASE,
+)
+_NEGATION_SUFFIX = re.compile(
+    r"\b(?:none(?: found)?|not found|not detected|not present|absent|ruled out|"
+    r"passed|healthy|normal|successful|success|no issues|no errors|"
+    r"(?:count|events?|attempts?)\s*[:=]?\s*0)\b",
+    re.IGNORECASE,
+)
+_HEALTHY_LINE = re.compile(
+    r"\b(?:healthy|health check passed|all checks? passed|no issues found|no errors found|"
+    r"no problems found)\b",
     re.IGNORECASE,
 )
 
@@ -71,6 +106,8 @@ def _finding(
     status: str,
     source: str,
     evidence: str,
+    summary: str = "unknown",
+    fixed_version: str = "unknown",
 ) -> dict[str, Any]:
     finding = {
         "problem": redact_sensitive_text(problem),
@@ -80,10 +117,24 @@ def _finding(
         "status": status,
         "source": source,
         "evidence": redact_sensitive_text(evidence[:300]),
+        "summary": redact_sensitive_text(summary),
+        "fixed_version": redact_sensitive_text(fixed_version),
     }
     fingerprint = json.dumps(finding, sort_keys=True, ensure_ascii=False)
     finding["id"] = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:16]
     return finding
+
+
+def _is_negated_or_healthy(line: str) -> bool:
+    if _HEALTHY_LINE.search(line):
+        return True
+    subjects = list(_NEGATION_SUBJECT.finditer(line))
+    for subject in subjects:
+        before = line[max(0, subject.start() - 60) : subject.start()]
+        after = line[subject.end() : subject.end() + 60]
+        if _NEGATION_PREFIX.search(before) or _NEGATION_SUFFIX.search(after):
+            return True
+    return False
 
 
 def _log_findings(filename: str, text: str) -> list[dict[str, Any]]:
@@ -97,11 +148,11 @@ def _log_findings(filename: str, text: str) -> list[dict[str, Any]]:
             lambda count: f"{count} failed login or authentication events were logged.",
         ),
         (
-            "admin access",
+            "admin endpoint requests",
             _ADMIN_ACCESS,
             1,
             "Medium",
-            lambda count: f"{count} admin access event(s) were logged.",
+            lambda count: f"{count} admin endpoint request(s) were logged.",
         ),
         (
             "server errors",
@@ -123,22 +174,74 @@ def _log_findings(filename: str, text: str) -> list[dict[str, Any]]:
         matches = [
             (line_number, line)
             for line_number, line in enumerate(lines, start=1)
-            if pattern.search(line)
+            if pattern.search(line) and not _is_negated_or_healthy(line)
         ]
         if len(matches) < threshold:
             continue
-        line_number, evidence = matches[0]
-        findings.append(
-            _finding(
-                problem=describe(len(matches)),
-                filename=filename,
-                line=line_number,
-                severity=severity,
-                status="confirmed",
-                source=f"Fixed log rule: {label}",
-                evidence=evidence,
+        if label == "database corruption":
+            match_groups = [
+                (
+                    [
+                        item
+                        for item in matches
+                        if not _EXPLICIT_DATABASE_ERROR.search(item[1])
+                    ],
+                    "suspected",
+                ),
+                (
+                    [
+                        item
+                        for item in matches
+                        if _EXPLICIT_DATABASE_ERROR.search(item[1])
+                    ],
+                    "confirmed",
+                ),
+            ]
+        elif label == "admin endpoint requests":
+            match_groups = [
+                (
+                    [item for item in matches if _ADMIN_DENIED.search(item[1])],
+                    "suspected",
+                ),
+                (
+                    [item for item in matches if not _ADMIN_DENIED.search(item[1])],
+                    "suspected",
+                ),
+            ]
+        else:
+            match_groups = [(matches, "suspected")]
+
+        for grouped_matches, status in match_groups:
+            if not grouped_matches:
+                continue
+            line_number, evidence = grouped_matches[0]
+            if label == "admin endpoint requests":
+                if _ADMIN_DENIED.search(evidence):
+                    problem = (
+                        f"{len(grouped_matches)} denied admin endpoint request attempt(s) "
+                        "were logged; access is not confirmed."
+                    )
+                    source = "Fixed log rule: admin endpoint access attempt"
+                else:
+                    problem = (
+                        f"{len(grouped_matches)} admin endpoint request(s) were logged; "
+                        "access is not confirmed."
+                    )
+                    source = "Fixed log rule: admin endpoint request"
+            else:
+                problem = describe(len(grouped_matches))
+                source = f"Fixed log rule: {label}"
+            findings.append(
+                _finding(
+                    problem=problem,
+                    filename=filename,
+                    line=line_number,
+                    severity=severity,
+                    status=status,
+                    source=source,
+                    evidence=evidence,
+                )
             )
-        )
     return findings
 
 
@@ -266,6 +369,19 @@ def _query_osv_batch(queries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return result["results"]
 
 
+def _query_osv_vulnerability(vulnerability_id: str) -> dict[str, Any]:
+    request = Request(
+        OSV_VULNERABILITY_URL + quote(vulnerability_id, safe=""),
+        headers={"Accept": "application/json"},
+        method="GET",
+    )
+    with urlopen(request, timeout=OSV_TIMEOUT_SECONDS) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    if not isinstance(result, dict):
+        raise ValueError("OSV returned an invalid vulnerability detail.")
+    return result
+
+
 def _local_advisories(path: Path) -> list[dict[str, Any]]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -276,15 +392,126 @@ def _local_advisories(path: Path) -> list[dict[str, Any]]:
     return value
 
 
+def _local_dependency_findings(
+    packages: list[dict[str, Any]],
+    advisories: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    findings = []
+    for package in packages:
+        for advisory in advisories:
+            versions = advisory.get("vulnerable_versions", [])
+            if not isinstance(versions, list):
+                continue
+            if (
+                str(advisory.get("package", "")).lower()
+                != package["name"].lower()
+                or str(advisory.get("ecosystem", "")).lower()
+                != package["ecosystem"].lower()
+                or package["version"] not in {str(version) for version in versions}
+            ):
+                continue
+            synthetic = advisory.get("synthetic") is True
+            summary = advisory.get("summary")
+            summary = summary.strip() if isinstance(summary, str) else ""
+            summary = summary or "unknown"
+            fixed_version = advisory.get("fixed_version")
+            fixed_version = (
+                fixed_version.strip()
+                if isinstance(fixed_version, str) and fixed_version.strip()
+                else "unknown"
+            )
+            advisory_id = advisory.get("id")
+            advisory_label = (
+                str(advisory_id).strip()
+                if isinstance(advisory_id, str) and advisory_id.strip()
+                else "unknown"
+            )
+            severity = advisory.get("severity")
+            severity = (
+                severity.strip().title()
+                if isinstance(severity, str) and severity.strip()
+                else "unknown"
+            )
+            findings.append(
+                _finding(
+                    problem=(
+                        f"{'Demo advisory' if synthetic else 'Local advisory'} "
+                        f"{advisory_label}: {package['name']} {package['version']} — {summary}"
+                    ),
+                    filename=package["file"],
+                    line=package["line"],
+                    severity=severity,
+                    status="suspected" if synthetic else "confirmed",
+                    source=(
+                        "Demo data: data/advisories.json"
+                        if synthetic
+                        else "Local data: data/advisories.json"
+                    ),
+                    evidence=package["evidence"],
+                    summary=summary,
+                    fixed_version=fixed_version,
+                )
+            )
+    return findings
+
+
+def _osv_severity(details: dict[str, Any]) -> str:
+    database_specific = details.get("database_specific")
+    if isinstance(database_specific, dict):
+        value = database_specific.get("severity")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    severity_entries = details.get("severity")
+    if isinstance(severity_entries, list):
+        for entry in severity_entries:
+            if not isinstance(entry, dict):
+                continue
+            score = entry.get("score")
+            if isinstance(score, str) and score.strip():
+                kind = entry.get("type")
+                if isinstance(kind, str) and kind.strip():
+                    return f"{kind.strip()}: {score.strip()}"
+                return score.strip()
+    return "unknown"
+
+
+def _osv_fixed_versions(details: dict[str, Any]) -> str:
+    fixed_versions = set()
+    affected = details.get("affected")
+    if isinstance(affected, list):
+        for package in affected:
+            if not isinstance(package, dict):
+                continue
+            ranges = package.get("ranges")
+            if not isinstance(ranges, list):
+                continue
+            for version_range in ranges:
+                if not isinstance(version_range, dict):
+                    continue
+                events = version_range.get("events")
+                if not isinstance(events, list):
+                    continue
+                for event in events:
+                    if not isinstance(event, dict):
+                        continue
+                    version = event.get("fixed")
+                    if isinstance(version, str) and version.strip():
+                        fixed_versions.add(version.strip())
+    return ", ".join(sorted(fixed_versions)) if fixed_versions else "unknown"
+
+
 def _dependency_findings(
     packages: list[dict[str, Any]],
     *,
     osv_query: Any = _query_osv_batch,
+    osv_vulnerability_query: Any = _query_osv_vulnerability,
     advisory_path: Path = ADVISORIES_PATH,
 ) -> tuple[list[dict[str, Any]], str, list[str]]:
     if not packages:
         return [], "Not queried (no exact package versions found).", []
 
+    advisories = _local_advisories(advisory_path)
+    findings = _local_dependency_findings(packages, advisories)
     queries = [
         {
             "package": {"name": package["name"], "ecosystem": package["ecosystem"]},
@@ -306,61 +533,54 @@ def _dependency_findings(
             ):
                 raise ValueError("OSV returned an invalid vulnerability list.")
     except (HTTPException, OSError, TimeoutError, ValueError, TypeError):
-        advisories = _local_advisories(advisory_path)
-        findings = []
-        for package in packages:
-            for advisory in advisories:
-                if (
-                    str(advisory.get("package", "")).lower()
-                    != package["name"].lower()
-                    or str(advisory.get("ecosystem", "")).lower()
-                    != package["ecosystem"].lower()
-                    or package["version"]
-                    not in {str(version) for version in advisory.get("vulnerable_versions", [])}
-                ):
-                    continue
-                findings.append(
-                    _finding(
-                        problem=(
-                            f"{package['name']} {package['version']} matches local advisory "
-                            f"{advisory.get('id', 'unknown')}."
-                        ),
-                        filename=package["file"],
-                        line=package["line"],
-                        severity=str(advisory.get("severity", "Unknown")).title(),
-                        status="confirmed",
-                        source="Local data/advisories.json",
-                        evidence=package["evidence"],
-                    )
-                )
         return (
             findings,
-            "Local data/advisories.json (OSV API unavailable).",
-            ["Online OSV data was unavailable; local advisories were used instead."],
+            "OSV unavailable; demo advisories (data/advisories.json) checked.",
+            ["OSV query failed; matching local advisories are labeled demo data."],
         )
 
-    findings = []
+    warnings = []
     for package, result in zip(packages, results):
-        vulns = result.get("vulns", [])
-        for vulnerability in vulns:
-            if not isinstance(vulnerability, dict):
+        for vulnerability in result.get("vulns", []):
+            vulnerability_id = vulnerability.get("id")
+            if not isinstance(vulnerability_id, str) or not vulnerability_id.strip():
+                warnings.append("OSV returned a match without an ID; its details were skipped.")
                 continue
-            database_specific = vulnerability.get("database_specific")
-            database_specific = database_specific if isinstance(database_specific, dict) else {}
-            severity = str(database_specific.get("severity", "Unknown")).title()
-            summary = vulnerability.get("summary") or vulnerability.get("id") or "OSV advisory"
+            try:
+                details = osv_vulnerability_query(vulnerability_id)
+                if not isinstance(details, dict):
+                    raise ValueError("OSV returned an invalid vulnerability detail.")
+            except (HTTPException, OSError, TimeoutError, ValueError, TypeError):
+                details = {}
+                warnings.append(
+                    f"OSV details for {vulnerability_id} could not be loaded; "
+                    "summary, severity, and fixed version are unknown."
+                )
+            summary = details.get("summary")
+            summary = summary.strip() if isinstance(summary, str) else ""
+            summary = summary or "unknown"
+            fixed_version = _osv_fixed_versions(details)
             findings.append(
                 _finding(
-                    problem=f"{package['name']} {package['version']}: {summary}",
+                    problem=(
+                        f"{package['name']} {package['version']}: {summary} "
+                        f"(fixed version: {fixed_version})"
+                    ),
                     filename=package["file"],
                     line=package["line"],
-                    severity=severity,
+                    severity=_osv_severity(details),
                     status="confirmed",
-                    source="OSV API",
+                    source=f"OSV: {vulnerability_id}",
                     evidence=package["evidence"],
+                    summary=summary,
+                    fixed_version=fixed_version,
                 )
             )
-    return findings, "OSV API", []
+    return (
+        findings,
+        "OSV querybatch/details + demo advisories (data/advisories.json)",
+        warnings,
+    )
 
 
 def detect_uploaded_files(
@@ -368,6 +588,7 @@ def detect_uploaded_files(
     *,
     skipped_files: list[tuple[str, int]] | None = None,
     osv_query: Any = _query_osv_batch,
+    osv_vulnerability_query: Any = _query_osv_vulnerability,
     advisory_path: Path = ADVISORIES_PATH,
 ) -> dict[str, Any]:
     """Inspect bounded uploaded files without executing them or sending their contents online."""
@@ -428,6 +649,7 @@ def detect_uploaded_files(
     dependency_findings, dependency_source, dependency_warnings = _dependency_findings(
         packages,
         osv_query=osv_query,
+        osv_vulnerability_query=osv_vulnerability_query,
         advisory_path=advisory_path,
     )
     findings.extend(dependency_findings)

@@ -400,6 +400,11 @@ if detection:
                 f"{finding['file']}:{finding['line']} · {finding['severity']} · "
                 f"{finding['status']} · {finding['source']}"
             )
+            if finding["source"].startswith(("OSV:", "Demo data:", "Local data:")):
+                st.caption(
+                    f"Summary: {finding.get('summary', 'unknown')} · "
+                    f"Fixed version: {finding.get('fixed_version', 'unknown')}"
+                )
             st.code(finding["evidence"])
             if st.checkbox(
                 "Include this finding",

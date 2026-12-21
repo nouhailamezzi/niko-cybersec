@@ -22,12 +22,12 @@ Start the dashboard in another PowerShell window:
 .\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
 ```
 
-The guided assistant requires `GEMINI_API_KEY` for diagnosis, guide generation, and chat. If it is absent or a request fails, a clear message is shown and the fixed-strategy dashboard can still be opened. Descriptions and chat/approval inputs are bounded; common credentials and emails are masked before Gemini receives input. Detector uploads are read-only and capped at 1 MB per file. Fixed rules scan complete bounded logs. Exact dependency pins are checked with OSV, falling back to `data/advisories.json` when the service is unavailable; only dependency names and versions are sent to OSV. The UI shows the source used and what was not checked. If no findings are detected or selected, no sandbox test runs and the result remains `UNCERTAIN`.
+The guided assistant requires `GEMINI_API_KEY` for diagnosis, guide generation, and chat. If it is absent or a request fails, a clear message is shown and the fixed-strategy dashboard can still be opened. Descriptions and chat/approval inputs are bounded; common credentials and emails are masked before Gemini receives input. Detector uploads are read-only and capped at 1 MB per file. Fixed rules scan complete bounded logs, suppress negated/healthy lines, and label keyword matches as suspected unless there is an explicit database error. Exact dependency pins are checked against both OSV and `data/advisories.json`; local synthetic advisories are labeled demo data. OSV matches are expanded through the vulnerability detail endpoint; missing summary, severity, or fixed version is shown as `unknown`. Only dependency names/versions and returned OSV advisory IDs are sent to OSV, never uploaded file contents. The UI shows both sources and what was not checked. If no findings are detected or selected, no sandbox test runs and the result remains `UNCERTAIN`.
 
 ## Safety and verification
 
 - Diagnosis evidence must quote the redacted input; likely causes remain unconfirmed.
 - Guided sandbox tests invoke only the existing CLI with fixed fault IDs and legacy strategies. The AI-provided prose is not passed as a command or action.
 - The assistant chat is available only after a human selects an option and provides a justification. Its guide is a checklist for human execution, not an automated change.
-- Full suite: **195 passed** using `.\.venv\Scripts\python.exe -m pytest -q`; output: `%TEMP%\niko-detector-pytest.txt`.
-- Detector and guided-flow focused suite: **57 passed**.
+- Full suite: **199 passed** using `.\.venv\Scripts\python.exe -m pytest -q`; output: `%TEMP%\niko-detector-followup-pytest.txt`.
+- Detector and guided-flow focused suite: **61 passed**.

@@ -551,6 +551,17 @@ def export_guided_report_markdown(case: dict[str, Any]) -> str:
                 f"- Severity: {markdown_label(finding['severity'])}",
                 f"- Status: {markdown_label(finding['status'])}; {selection}",
                 f"- Source: {markdown_label(finding['source'])}",
+            ]
+        )
+        if finding["source"].startswith(("OSV:", "Demo data:", "Local data:")):
+            lines.extend(
+                [
+                    f"- Summary: {markdown_label(finding.get('summary', 'unknown'))}",
+                    f"- Fixed version: {markdown_label(finding.get('fixed_version', 'unknown'))}",
+                ]
+            )
+        lines.extend(
+            [
                 f"- Evidence: {markdown_label(finding['evidence'])}",
                 "",
             ]

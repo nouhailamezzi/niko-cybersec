@@ -23,7 +23,7 @@ Keep the narration and actions to approximately 2:45. Do not paste real credenti
 **0:00–0:35 · Input and detection**
 
 Action: Describe a fictional service/recovery problem, import `data/examples/detector-service.log`, and click **Detect problems**. Select the finding and continue with **Analyze selected findings**.
-**Narration:** Logs and dependency manifests are imported, never pasted or executed. Fixed rules scan each bounded log file; exact dependency pins are checked against OSV, with the local advisory file used if OSV is unavailable. The UI shows the source, file, line, severity, and what was not checked. Only selected evidence is used in the next step. If nothing is detected or selected, NIKO stays `UNCERTAIN`.
+**Narration:** Logs and dependency manifests are imported, never pasted or executed. Fixed rules scan each bounded log file and suppress negated or healthy lines. Exact dependency pins are checked against OSV and the local synthetic advisory file; demo matches are labeled. OSV matches are expanded for their summary, severity, and fixed version, with missing values shown as `unknown`. The UI shows the sources, file, line, severity, and what was not checked. Only selected evidence is used in the next step. If nothing is detected or selected, NIKO stays `UNCERTAIN`.
 
 **0:35–1:10 · Diagnosis and options**
 
