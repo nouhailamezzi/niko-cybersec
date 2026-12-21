@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
+import html
+import re
 from typing import Any
+
+
+def markdown_label(value: Any) -> str:
+    """Render user-provided labels literally rather than as Markdown or HTML."""
+    text = "-" if value is None else str(value)
+    text = html.escape(text.replace("\r", " ").replace("\n", " "), quote=False)
+    return re.sub(r"([\\`*_{}\[\]()#+\-.!|>])", r"\\\1", text)
 
 
 def _cell(value: Any) -> str:
@@ -39,6 +48,18 @@ def export_report_markdown(report: dict[str, Any]) -> str:
         "## Strategy decisions",
         "",
     ]
+    incident = report.get("incident")
+    if isinstance(incident, dict):
+        lines.extend(
+            [
+                "## Incident input",
+                "",
+                f"- Title: {markdown_label(incident.get('title'))}",
+                f"- Description: {markdown_label(incident.get('description'))}",
+                f"- Faults: {_cell(', '.join(incident.get('faults', [])) or 'None')}",
+                "",
+            ]
+        )
     for strategy in report.get("strategies", []):
         lines.extend(
             [

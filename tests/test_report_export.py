@@ -46,3 +46,38 @@ def test_markdown_table_cells_escape_pipe_and_newline() -> None:
     )
 
     assert "first \\| second third" in markdown
+
+
+def test_markdown_export_includes_incident_labels_and_selected_faults() -> None:
+    markdown = export_report_markdown(
+        {
+            "scenario": "incident",
+            "incident": {
+                "title": "Orders missing",
+                "description": "Recent orders are absent.",
+                "faults": ["missing_transactions"],
+            },
+            "strategies": [],
+        }
+    )
+
+    assert "## Incident input" in markdown
+    assert "- Title: Orders missing" in markdown
+    assert "- Description: Recent orders are absent\\." in markdown
+    assert "- Faults: missing_transactions" in markdown
+
+
+def test_incident_labels_are_rendered_as_literal_text() -> None:
+    markdown = export_report_markdown(
+        {
+            "incident": {
+                "title": "# <b>Incident</b>",
+                "description": "[text](https://example.invalid)",
+                "faults": [],
+            },
+            "strategies": [],
+        }
+    )
+
+    assert "- Title: \\# &lt;b&gt;Incident&lt;/b&gt;" in markdown
+    assert "- Description: \\[text\\]\\(https://example\\.invalid\\)" in markdown

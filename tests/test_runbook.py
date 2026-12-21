@@ -111,6 +111,43 @@ def test_markdown_table_cells_escape_pipes_and_line_breaks() -> None:
     assert "first \\| reason second line" in markdown
 
 
+def test_runbook_includes_incident_labels_and_selected_faults() -> None:
+    markdown = generate_runbook(
+        {
+            "scenario": "incident",
+            "incident": {
+                "title": "Orders missing",
+                "description": "Recent orders are absent.",
+                "faults": ["missing_transactions"],
+            },
+            "strategies": [],
+            "recommended": None,
+        }
+    )
+
+    assert "### Incident input" in markdown
+    assert "- Title: Orders missing" in markdown
+    assert "- Description: Recent orders are absent\\." in markdown
+    assert "- Faults: missing_transactions" in markdown
+
+
+def test_runbook_renders_incident_labels_as_literal_text() -> None:
+    markdown = generate_runbook(
+        {
+            "incident": {
+                "title": "# <b>Incident</b>",
+                "description": "[text](https://example.invalid)",
+                "faults": [],
+            },
+            "strategies": [],
+            "recommended": None,
+        }
+    )
+
+    assert "- Title: \\# &lt;b&gt;Incident&lt;/b&gt;" in markdown
+    assert "- Description: \\[text\\]\\(https://example\\.invalid\\)" in markdown
+
+
 def test_dashboard_exposes_recovery_runbook_download() -> None:
     app = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=30)
     app.run()

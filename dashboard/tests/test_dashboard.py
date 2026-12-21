@@ -207,18 +207,35 @@ def test_slow_demo_runs_project_cli_and_dependency_graph(monkeypatch):
     monkeypatch.setattr(app.subprocess, "run", fake_run)
     test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run()
     test_app.checkbox[0].check()
-    next(button for button in test_app.button if button.label == "Run scenario").click().run()
+    next(button for button in test_app.button if button.label == "Run incident").click().run()
 
     run_calls = [(command, kwargs) for command, kwargs in calls if command[3:4] == ["run"]]
     assert run_calls, (calls, [button.label for button in test_app.button])
     command, kwargs = run_calls[0]
     assert command[:3] == [sys.executable, "-m", "niko.cli"]
     assert command[-1] == "--slow"
-    assert Path(command[command.index("--sandbox-dir") + 1]) == ROOT / "sandbox" / "dashboard"
+    incident_path = Path(command[command.index("--incident") + 1])
+    assert incident_path.exists()
+    assert json.loads(incident_path.read_text(encoding="utf-8"))["faults"] == []
+    assert Path(command[command.index("--sandbox-dir") + 1]).parent == incident_path.parent
+    assert Path(command[command.index("--out") + 1]).parent == incident_path.parent
     assert kwargs["cwd"] == ROOT
     assert any("Recovery dependency path" in item.value for item in test_app.subheader)
     assert len(test_app.get("plotly_chart")) == 2
     assert not test_app.exception
+
+
+def test_incident_form_rejects_invalid_title_without_running_cli(monkeypatch):
+    calls = []
+    monkeypatch.setattr(app.subprocess, "run", lambda *args, **kwargs: calls.append(args))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    next(item for item in test_app.text_input if item.label == "Incident title").set_value("")
+    next(button for button in test_app.button if button.label == "Run incident").click().run(timeout=30)
+
+    assert not test_app.exception
+    assert any("title" in item.value.lower() for item in test_app.error)
+    assert not calls
 
 def test_new_report_views_render_from_fixtures(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
@@ -297,14 +314,15 @@ def test_scenario_runs_through_dashboard_and_real_cli(
     test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
     next(
         item for item in test_app.selectbox
-        if item.label == "Choose a scenario"
+        if item.label == "Quick examples"
     ).select(scenario).run(timeout=30)
-    next(button for button in test_app.button if button.label == "Run scenario").click().run(timeout=120)
+    next(button for button in test_app.button if button.label == "Run incident").click().run(timeout=120)
 
     assert not test_app.exception
     assert cli_results, [item.value for item in test_app.error]
     assert cli_results[-1].returncode == 0, cli_results[-1].stderr
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    assert report["scenario"] == scenario
+    assert report["scenario"] == "incident"
+    assert report["incident"]["faults"] == app.SCENARIO_EXAMPLES[scenario]["faults"]
     decisions = {strategy["id"]: strategy["decision"] for strategy in report["strategies"]}
     assert decisions == {"A":"NO-GO", "B":"NO-GO", "C":expected_c}

@@ -3,6 +3,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 import networkx as nx
@@ -12,7 +13,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from niko.report_export import export_report_markdown
+from niko.config import DEFAULT_RPO_SECONDS, DEFAULT_RTO_SECONDS
+from niko.incident_spec import (
+    FAULT_DESCRIPTIONS,
+    SCENARIO_EXAMPLES,
+    validate_incident_spec,
+)
 from niko.runbook import generate_runbook
+from niko.shop.seed import DEFAULT_MISSING_ORDERS_IN_OLD_SNAPSHOT
 FIXTURES = ROOT / "fixtures"
 REPORTS = ROOT / "reports"
 COLORS = {"GO":"#16834a", "NO-GO":"#bd3038", "RESTRICTED":"#c87816", "UNCERTAIN":"#687386"}
@@ -291,36 +299,121 @@ def render_impact(impact):
 
 st.set_page_config(page_title="NIKO | Recovery readiness", page_icon="🛡️", layout="wide")
 st.title("NIKO Recovery Readiness")
-st.caption("Check security, transaction integrity, and access policy before restoring service.")
-report, source, load_error = load_report()
-st.caption(f"Report source: `{source}`" + (f" · latest report unavailable ({load_error})" if load_error else ""))
+st.caption("Enter an incident and review NIKO's recovery decision.")
+report_path = st.session_state.get("incident_report_path")
+report, source, load_error = load_report(report_path)
 with st.sidebar:
-    st.header("Scenario")
-    selected = st.selectbox("Choose a scenario", scenario_names())
+    st.header("Describe the incident")
+    st.caption("The description is a label only. Decisions use the fixed fault list and recovery checks.")
+    example_names = list(SCENARIO_EXAMPLES)
+    selected_example = st.selectbox(
+        "Quick examples",
+        example_names,
+        format_func=lambda name: SCENARIO_EXAMPLES[name]["title"],
+        key="incident_example",
+    )
+    previous_example = st.session_state.get("loaded_incident_example")
+    if selected_example != previous_example:
+        example = SCENARIO_EXAMPLES[selected_example]
+        st.session_state["incident_title"] = example["title"]
+        st.session_state["incident_description"] = example["description"]
+        st.session_state["incident_faults"] = list(example["faults"])
+        st.session_state["incident_missing_orders"] = DEFAULT_MISSING_ORDERS_IN_OLD_SNAPSHOT
+        st.session_state["incident_rto"] = DEFAULT_RTO_SECONDS
+        st.session_state["incident_rpo"] = DEFAULT_RPO_SECONDS
+        st.session_state["loaded_incident_example"] = selected_example
+    title = st.text_input("Incident title", max_chars=80, key="incident_title")
+    description = st.text_area("Incident description", max_chars=500, key="incident_description")
+    faults = st.multiselect(
+        "Faults to simulate",
+        options=list(FAULT_DESCRIPTIONS),
+        format_func=lambda fault: f"{fault} — {FAULT_DESCRIPTIONS[fault]}",
+        key="incident_faults",
+    )
+    rto_seconds = st.number_input(
+        "RTO (seconds)",
+        min_value=0.1,
+        step=1.0,
+        key="incident_rto",
+    )
+    rpo_seconds = st.number_input(
+        "RPO (seconds)",
+        min_value=0.1,
+        step=1.0,
+        key="incident_rpo",
+    )
+    missing_orders = st.number_input(
+        "Missing orders in old snapshot",
+        min_value=0,
+        max_value=120,
+        step=1,
+        key="incident_missing_orders",
+    )
     slow_demo = st.checkbox("Slow demo mode")
-    if st.button("Run scenario", type="primary", width="stretch"):
+    if st.button("Run incident", type="primary", width="stretch"):
+        incident_input = {
+            "title": title,
+            "description": description,
+            "faults": faults,
+            "missing_orders_in_old_snapshot": missing_orders,
+            "rto_seconds": rto_seconds,
+            "rpo_seconds": rpo_seconds,
+        }
         try:
+            validated_incident = validate_incident_spec(incident_input)
+        except ValueError as exc:
+            st.error(str(exc))
+        else:
+            run_dir = Path(tempfile.mkdtemp(prefix="niko-dashboard-"))
+            incident_path = run_dir / "incident.json"
+            output_path = run_dir / "report.json"
+            sandbox_path = run_dir / "sandbox"
+            incident_path.write_text(
+                json.dumps(validated_incident, indent=2) + "\n",
+                encoding="utf-8",
+            )
             command = [
                 sys.executable,
                 "-m",
                 "niko.cli",
                 "run",
-                "--scenario",
-                selected,
+                "--incident",
+                str(incident_path),
                 "--out",
-                "reports/latest.json",
+                str(output_path),
                 "--sandbox-dir",
-                str(ROOT / "sandbox" / "dashboard"),
+                str(sandbox_path),
             ]
             if slow_demo:
                 command.append("--slow")
-            result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=120)
-            if result.returncode: st.error("Backend run failed: " + (result.stderr.strip() or result.stdout.strip() or f"exit {result.returncode}"))
-            else: st.success("Scenario completed"); st.rerun()
-        except Exception as exc: st.error(f"Could not run backend CLI: {exc}")
+            try:
+                result = subprocess.run(
+                    command,
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
+                if result.returncode:
+                    st.error(
+                        "Backend run failed: "
+                        + (result.stderr.strip() or result.stdout.strip() or f"exit {result.returncode}")
+                    )
+                else:
+                    st.session_state["incident_report_path"] = str(output_path)
+                    st.success("Incident evaluated")
+                    st.rerun()
+            except Exception as exc:
+                st.error(f"Could not run backend CLI: {exc}")
+st.caption(f"Report source: `{source}`" + (f" · latest report unavailable ({load_error})" if load_error else ""))
 st.warning("GO means the configured checks passed. A human makes the final decision.")
 from explainer import explain
 strategies = report.get("strategies", [])
+incident = report.get("incident")
+if isinstance(incident, dict):
+    st.subheader("Incident")
+    st.text(incident.get("title", ""))
+    st.text(incident.get("description", ""))
 cols = st.columns(3)
 for col, strategy in zip(cols, strategies):
     with col:

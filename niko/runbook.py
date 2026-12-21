@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from niko.report_export import markdown_label
+
 
 def _cell(value: Any) -> str:
     if value is None:
@@ -281,6 +283,18 @@ def generate_runbook(report: dict[str, Any]) -> str:
         "## Strategy decisions",
         "",
     ]
+    incident = report.get("incident")
+    if isinstance(incident, dict):
+        lines.extend(
+            [
+                "### Incident input",
+                "",
+                f"- Title: {markdown_label(incident.get('title'))}",
+                f"- Description: {markdown_label(incident.get('description'))}",
+                f"- Faults: {_cell(', '.join(_list_items(incident.get('faults'))) or 'None')}",
+                "",
+            ]
+        )
 
     rows = []
     for strategy in strategies:
