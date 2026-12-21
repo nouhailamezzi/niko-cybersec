@@ -14,7 +14,7 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
    - Decision engine maps any `"error"` status to `UNCERTAIN`, and `metrics.orders_expected` is `0` (unknown) when the manifest is unavailable.
 
 3. **Data loss window (`data_loss_seconds`)**:
-   - Computed from the timestamps of missing confirmed orders compared to the latest confirmed order timestamp in the trusted manifest (`max_expected_ts - max_present_ts`, clamped to `>= 0`). When all confirmed orders are present, `data_loss_seconds` is `0`.
+   - Computed from the timestamps of missing confirmed orders relative to the latest confirmed order timestamp in the trusted manifest (`max_expected_ts - max_present_ts`, clamped to `>= 0`). When all confirmed orders are present, `data_loss_seconds` is `0`.
    - When the manifest is unavailable, `data_loss_seconds` is `0` and `rpo_met` returns `status="error"` because the data-loss window cannot be evaluated without the trusted manifest.
 
 4. **Service health check execution**:
@@ -32,7 +32,7 @@ This file records minimal, SPEC-compliant choices made autonomously by the backe
 
 8. **Health-only comparison scoring**:
    - The baseline is `GO` only when `service_health` passes; all other statuses map to `NO-GO`.
-   - Ground truth is explicitly labeled for every scenario/strategy from the simulator's injected faults. In `c_manifest_missing`, C's recovery state is safe but cannot be verified; NIKO's `UNCERTAIN` is not counted as a wrong decision. `blocked_by_niko` counts every baseline `GO` that NIKO does not mark `GO`, including `UNCERTAIN`; `niko_wrong` counts explicit false approvals and false blocks only, while `false_blocks` is the safe-strategy subset.
+   - Ground truth is explicitly labeled for every scenario/strategy from the simulator's injected faults. This comparison is a small internal experiment across six simulated scenarios. In `c_manifest_missing`, C's recovery state is safe but cannot be verified; NIKO's `UNCERTAIN` is not counted as a wrong decision. `blocked_by_niko` counts every baseline `GO` that NIKO does not mark `GO`, including `UNCERTAIN`; `niko_wrong` counts explicit false approvals and false blocks only, while `false_blocks` is the safe-strategy subset.
 
 9. **Restore-point demo data**:
    - Four restore-point copies have seeded demo ages of 5, 15, 30, and 45 minutes; these are illustrative ages, not measured backup timestamps. The default retention window is 60 minutes.

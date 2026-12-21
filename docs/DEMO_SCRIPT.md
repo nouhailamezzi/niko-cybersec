@@ -22,7 +22,7 @@ Open the local Streamlit URL it prints. The dashboard comparison uses `reports/c
 
 ## Walkthrough
 
-The quoted lines are the spoken narration; actions are stage directions. The narration is **191 words** (about 1 minute 28 seconds at 130 words per minute). The 40-second slow-mode wait and the on-screen actions keep the full recording below 3 minutes; setup and tests are outside the video.
+The quoted lines are the spoken narration; actions are stage directions. The narration is **197 words** (about 1 minute 31 seconds at 130 words per minute). The 40-second slow-mode wait and the on-screen actions keep the full recording below 3 minutes; setup and tests are outside the video.
 
 **0:00–0:10 · Boundary**
 
@@ -32,7 +32,7 @@ Action: Open the dashboard and show the default report.
 **0:10–0:55 · Comparison table**
 
 Action: Run `default` with **Slow demo mode** on, then show **Health check only vs NIKO**. The added waits are about 3 seconds for A, 12 for B, and 25 for C; elapsed time includes real local work too.
-**Narration:** Here is the health-only baseline beside NIKO for the six scenarios. The baseline looks only at service health. In the default case, A and B are NO-GO, while C is GO. The missing-manifest case is UNCERTAIN because transaction evidence cannot be verified; uncertainty is not success.
+**Narration:** This is our small internal experiment: the health-only baseline beside NIKO across six simulated scenarios. The baseline looks only at service health. In the default case, A and B are NO-GO, while C is GO. The missing-manifest case is UNCERTAIN because transaction evidence cannot be verified; uncertainty is not success.
 
 **0:55–1:20 · Restore-point selector**
 

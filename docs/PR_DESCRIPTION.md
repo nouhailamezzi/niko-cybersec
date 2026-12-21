@@ -6,7 +6,7 @@ Expand NIKO recovery-readiness demo and verification
 
 ## Summary
 
-- Add a health-only baseline comparison with explicit safe, unsafe, and unverifiable per-scenario, per-strategy ground-truth labels.
+- Add the **Health check only vs NIKO** baseline comparison as a small internal experiment across six simulated scenarios, with explicit safe, unsafe, and unverifiable per-scenario, per-strategy ground-truth labels.
 - Add restore-point analysis, isolated roll-forward/downgrade checks, Python/npm CycloneDX inventory, impact propagation, continuity, blindspot, and informational authorization sections.
 - Add file-backed check constraints, optional rollback plans, audited human approval, Markdown export, dashboard views, and slow demo mode.
 - Document which operations and inputs are simulated, provide Windows demo instructions, and add Python 3.11 CI for pull requests into `main` and manual dispatch.
@@ -22,4 +22,4 @@ The incident, synthetic advisories, injected faults, restore-point ages, and saf
 - All six scenarios produce the documented outcomes: default C `GO`; four injected C recovery faults `NO-GO`; missing-manifest C `UNCERTAIN`.
 - `.\.venv\Scripts\python.exe -m niko.cli compare --out reports/comparison.json` — 6 scenarios and 18 strategy rows; unsafe approvals 15, blocked by NIKO 16, uncertain 1, baseline wrong 16, NIKO wrong 0, false blocks 0, and unverifiable cases 1.
 
-The ground-truth comparison covers six controlled simulator scenarios and is not a general accuracy claim.
+The ground-truth comparison is a small internal experiment on six simulated scenarios and is not a general accuracy claim.

@@ -16,7 +16,7 @@
    The labels are hand-authored for the simulator's seeded and fault-injected recovery states, with reasons tied to executed checks. They cover 18 strategy outcomes across six scenarios; they are not learned labels or an independent production oracle. The comparison run reported baseline wrong 16, NIKO wrong 0, false blocks 0, and 1 unverifiable case. The `c_manifest_missing/C` outcome is labeled unverifiable because the missing trusted manifest prevents transaction integrity from being confirmed; it is not classified as either safe or unsafe.
 
 6. **What are the limits of the experiment?**  
-   It is a small, controlled local demo of one mini-shop and a set of simulated scenarios. It does not measure production recovery accuracy, service availability, financial loss, or real-world security outcomes.
+   The health-check-only baseline comparison is a small internal experiment across six simulated scenarios in one local mini-shop. It does not measure production recovery accuracy, service availability, financial loss, or real-world security outcomes.
 
 7. **Does `GO` guarantee that production recovery is safe?**  
    No. `GO` means only that the configured checks passed for that report. A human approval is still required, and the demo does not perform production cutover.

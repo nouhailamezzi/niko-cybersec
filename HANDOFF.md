@@ -40,13 +40,13 @@ For any scenario, use:
 
 The dashboard's **Run scenario** control invokes `python -m niko.cli` with `sys.executable` and the repository root as its working directory, using the isolated `sandbox\dashboard` directory. **Slow demo mode** passes `--slow`, adding about 3, 12, and 25 seconds to A, B, and C. This is demo timing only; the schema keeps `timing_mode` optional and accepts `real` or `simulated_delay`.
 
-The spoken narration in [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) is 191 words, about 1 minute 28 seconds at 130 words per minute. Its schedule includes the slow-mode wait and the four requested dashboard highlights, plus the UNCERTAIN example and human approval.
+The spoken narration in [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) is 197 words, about 1 minute 31 seconds at 130 words per minute. Its schedule includes the slow-mode wait and the four requested dashboard highlights, plus the UNCERTAIN example and human approval.
 
 ## Implemented report and dashboard sections
 
 All additions below are optional in `schema/report.schema.json`; existing report field names and scenario decisions are preserved. See [SPEC_V2.md](SPEC_V2.md) for the shapes.
 
-- **Comparison** (`niko.cli compare`): compares the health-only baseline (“GO if service health passes”) with NIKO, using labeled per-scenario/per-strategy ground truth. Reports baseline errors, NIKO errors, false blocks, blocked baseline approvals, uncertain decisions, and unsafe baseline approvals.
+- **Comparison** (`niko.cli compare`): a small internal experiment across six simulated scenarios, comparing NIKO with the health-only baseline (“GO if service health passes”) using labeled per-scenario/per-strategy ground truth. Reports baseline errors, NIKO errors, false blocks, blocked baseline approvals, uncertain decisions, and unsafe baseline approvals.
 - **Restore points**: seeds four illustrative snapshots with different ages and conditions, checks them using configured checks, selects the newest clean point within retention, and warns if none qualifies.
 - **Version options**: tests roll-forward and downgrade in isolated sandbox copies and recommends an option only from their health and patch results.
 - **SBOM**: creates CycloneDX 1.5 analysis from the pinned Python lockfile and sample npm lockfile, matching both against synthetic PyPI/npm advisories. The npm sample is analyzed, not installed.
@@ -120,7 +120,7 @@ Observed decisions:
 
 The full suite includes Streamlit AppTest coverage that runs all six scenarios through the dashboard's real CLI subprocess flow with isolated temporary report and sandbox paths, as well as tests for the dashboard sections, report compatibility, approvals, and Gemini success/fallback behavior.
 
-The full suite first exposed an intermittent CLI-discovery timeout in the dashboard selector. The fallback now keeps all six scenarios selectable, a focused regression test covers that fallback, and dashboard/demo runs use separate sandbox directories to avoid collisions with other local CLI runs.
+The full suite exposed an intermittent CLI-discovery timeout in the dashboard selector. The fallback now keeps all six scenarios selectable, a focused regression test covers that fallback, and dashboard/demo runs use separate sandbox directories to avoid collisions with other local CLI runs.
 
 The comparison command was run exactly as:
 

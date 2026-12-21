@@ -10,7 +10,7 @@ After an incident, “the service is up” is not enough. Recovery can bring bac
 
 NIKO runs three deterministic recovery strategies in an isolated local sandbox and evaluates service health, patch status, transaction integrity, access policies, a trusted manifest, and recovery objectives. It reports `GO`, `NO-GO`, `RESTRICTED`, or `UNCERTAIN`; missing evidence is not treated as a pass.
 
-The dashboard compares NIKO with a health-only baseline, lets the viewer inspect seeded restore points and tested package-version options, and visualizes modeled failure propagation. Additional report sections describe a CycloneDX inventory, derived business-service continuity, dependency drift, and informational authorization tests. A human approval requires a justification and is recorded with the report digest and time. The dashboard can export a Markdown decision report.
+The dashboard includes the **Health check only vs NIKO** baseline comparison, a small internal experiment across six simulated scenarios. It also lets the viewer inspect seeded restore points and tested package-version options, and visualizes modeled failure propagation. Additional report sections describe a CycloneDX inventory, derived business-service continuity, dependency drift, and informational authorization tests. A human approval requires a justification and is recorded with the report digest and time. The dashboard can export a Markdown decision report.
 
 Optional Gemini explanations are constrained to evidence in the report and cannot change the deterministic decision. When no key is configured or a request fails, an offline template is used.
 
@@ -26,7 +26,7 @@ The scenarios, faults, restore-point ages, advisory examples, and sample npm inv
 
 ## Scenarios and limits
 
-The default results are A `NO-GO`, B `NO-GO`, and C `GO`. The injected C failures for an incompatible patch, vulnerable restore, missing transactions, or disabled policy produce `NO-GO`; missing trusted manifest evidence produces `UNCERTAIN` and is labeled `unverifiable` in the comparison. The comparison's health-only baseline is intentionally limited to whether service health passes.
+The default results are A `NO-GO`, B `NO-GO`, and C `GO`. The injected C failures for an incompatible patch, vulnerable restore, missing transactions, or disabled policy produce `NO-GO`; missing trusted manifest evidence produces `UNCERTAIN` and is labeled `unverifiable` in the comparison. The internal experiment's health-only baseline is intentionally limited to whether service health passes.
 
 This is a local MVP with one mini-shop recovery ecosystem and a simulated incident. A `GO` result only means the configured checks passed; it is not a guarantee of safe recovery or a substitute for human review.
 

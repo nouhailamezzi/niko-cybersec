@@ -36,7 +36,7 @@ The application and its demo data are local. Advisory examples, restore-point ag
 
 The dashboard includes:
 
-- A comparison of the health-check-only baseline with NIKO across the six scenarios.
+- The **Health check only vs NIKO** view: a small internal experiment across six simulated scenarios using the health-check-only baseline.
 - A restore-point selector for inspecting each seeded point and its checks; the algorithm selects the newest eligible clean point.
 - A version advisor that tests roll-forward and downgrade options in isolated sandbox copies.
 - A CycloneDX 1.5 inventory for the pinned Python and sample npm dependencies, matched against synthetic advisories.
