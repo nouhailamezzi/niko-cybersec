@@ -1,0 +1,4 @@
+2026-01-20T10:00:01Z WARN failed login for user qa-alice from 198.51.100.11
+2026-01-20T10:00:05Z WARN authentication failed for user qa-bob from 198.51.100.11
+2026-01-20T10:00:09Z WARN invalid password login for user qa-charlie from 198.51.100.11
+2026-01-20T10:00:14Z WARN unsuccessful login attempt for user qa-dave from 198.51.100.11

@@ -1,0 +1,2 @@
+# Synthetic QA example: old vulnerable Python dependency pin
+urllib3==1.25.8
