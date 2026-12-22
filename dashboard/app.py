@@ -417,13 +417,29 @@ def render_impact(impact):
     )
     st.plotly_chart(figure, width="stretch")
 
-st.set_page_config(page_title="NIKO | Recovery readiness", page_icon="🛡️", layout="wide")
-_inject_ui_theme()
-st.title("NIKO Guided Security Assistant")
-st.caption(
-    "Defensive guidance only. AI text is never executed, and fixed checks and rules "
-    "remain authoritative."
+LOGO_PATH = ROOT / "dashboard" / "assets" / "niko-logo.png"
+st.set_page_config(
+    page_title="NIKO | Recovery readiness",
+    page_icon=str(LOGO_PATH) if LOGO_PATH.is_file() else "🛡️",
+    layout="wide",
 )
+_inject_ui_theme()
+if LOGO_PATH.is_file():
+    _logo_col, _title_col = st.columns([1, 7], vertical_alignment="center")
+    with _logo_col:
+        st.image(str(LOGO_PATH), width=96)
+    with _title_col:
+        st.title("NIKO Guided Security Assistant")
+        st.caption(
+            "Defensive guidance only. AI text is never executed, and fixed checks and rules "
+            "remain authoritative."
+        )
+else:
+    st.title("NIKO Guided Security Assistant")
+    st.caption(
+        "Defensive guidance only. AI text is never executed, and fixed checks and rules "
+        "remain authoritative."
+    )
 st.markdown(
     "<div class='niko-note'><strong>Sandbox notice:</strong> "
     "NIKO tests on its own practice shop, never on your real system.</div>",
