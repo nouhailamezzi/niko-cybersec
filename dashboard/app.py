@@ -88,20 +88,20 @@ def _render_step_progress(active_index):
     for idx, name in enumerate(FLOW_STEPS):
         if idx < active_index:
             style = (
-                "background:rgba(47,129,247,0.18);color:#9cc9ff;"
+                "background:rgba(47,129,247,0.16);color:#2f81f7;"
                 "border:1px solid rgba(47,129,247,0.45);"
             )
             prefix = f"{idx + 1}. "
         elif idx == active_index:
             style = (
                 "background:#2f81f7;color:#ffffff;"
-                "border:1px solid #58a6ff;font-weight:700;"
+                "border:1px solid #2f81f7;font-weight:700;"
             )
             prefix = f"{idx + 1}. "
         else:
             style = (
-                "background:#161b22;color:#8b949e;"
-                "border:1px solid #30363d;"
+                "background:rgba(128,128,128,0.08);color:var(--text-color);"
+                "opacity:0.65;border:1px solid rgba(128,128,128,0.28);"
             )
             prefix = f"{idx + 1}. "
         items.append(
@@ -122,11 +122,11 @@ def _inject_ui_theme():
         """
         <style>
         .block-container {
-            padding-top: 2rem;
+            padding-top: 9.25rem;
             padding-bottom: 3rem;
             max-width: 1220px;
         }
-        h1 { font-size: 2rem !important; letter-spacing: -0.02em; margin-bottom: 0.25rem; }
+        h1 { font-size: 1.85rem !important; letter-spacing: -0.02em; margin-bottom: 0.15rem !important; padding-top: 0 !important; }
         h2 { font-size: 1.35rem !important; margin-top: 1.5rem; margin-bottom: 0.5rem; }
         p, li, .stCaption, label { font-size: 0.96rem; line-height: 1.5; }
         .niko-note {
@@ -135,17 +135,22 @@ def _inject_ui_theme():
             border-radius: 8px;
             padding: 10px 14px;
             margin: 8px 0 12px 0;
-            color: #c9d1d9;
+            color: var(--text-color);
             font-size: 0.92rem;
         }
         .st-key-niko_sticky_header {
-            position: sticky;
-            top: 2.875rem;
+            position: fixed;
+            top: 3.25rem;
+            left: 0;
+            right: 0;
             z-index: 999;
-            background: #0d1117;
-            border-bottom: 1px solid #30363d;
-            padding: 0.5rem 0 0.6rem 0;
-            margin-bottom: 0.75rem;
+            background: var(--background-color);
+            border-bottom: 1px solid rgba(128,128,128,0.28);
+            padding: 0.55rem 2.25rem 0.65rem 2.25rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.10);
+        }
+        .st-key-niko_sticky_header [data-testid="stCaptionContainer"] {
+            margin-bottom: 0 !important;
         }
         </style>
         """,
@@ -420,9 +425,8 @@ def render_impact(impact):
         margin=dict(t=10, b=55, l=20, r=20),
         xaxis=dict(visible=False),
         yaxis=dict(visible=False),
-        plot_bgcolor="#161b22",
+        plot_bgcolor="rgba(128,128,128,0.06)",
         paper_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#e6edf3"),
     )
     st.plotly_chart(figure, width="stretch")
 
