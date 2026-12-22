@@ -33,7 +33,7 @@ Action: Show the confidence, evidence excerpt, missing information, and read-onl
 **1:10–1:40 · Testing**
 
 Action: Show the sandbox result if a supported fault was evidenced, or the “AI advice, not tested” status when the input has no supported mapping.
-**Narration:** When there is an evidenced mapping to a fixed fault, NIKO runs the existing strategies and checks in the sandbox. The fixed rules—not Gemini—determine the result and any tested recommendation. Unsupported cases remain `UNCERTAIN`; AI text is not tested or executed.
+**Narration:** When there is an evidenced mapping to a fixed fault, NIKO runs the deterministic rules planner (`--planner rules`) and checks against its own local practice shop—never a real system. The fixed rules—not Gemini—determine the result and any tested recommendation. Unsupported cases remain `UNCERTAIN`; AI text is not tested or executed.
 
 **1:40–2:10 · Approval and guide**
 

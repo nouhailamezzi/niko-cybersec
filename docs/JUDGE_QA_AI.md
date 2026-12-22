@@ -10,13 +10,13 @@
    User text is limited to 12,000 characters. Common password/key assignments, bearer tokens, private-key blocks, known key formats, and email addresses are masked before the request.
 
 4. **How are solution options tested?**
-   An evidenced mapping to one of the fixed supported faults triggers the existing A/B/C strategies in the local sandbox. Existing checks and fixed rules determine results and any tested recommendation. AI solution text is never executed.
+   An evidenced mapping to one of the fixed supported faults triggers the deterministic rules planner (`--planner rules`) against NIKO's local practice shop—never a real system. Existing checks and fixed rules determine `GO`, `NO-GO`, or `UNCERTAIN` and any tested recommendation. The separate fixed-strategy dashboard also offers legacy A/B/C strategies. AI solution text is never executed.
 
 5. **What if the issue has no supported mapping?**
    Options are labeled **AI advice, not tested**, the status is `UNCERTAIN`, and no test-based recommendation is made.
 
 6. **Can the assistant provide a change checklist before approval?**
-   No. The user must select an option and provide a justification first. The guide then covers backups, changes, expected results, verification, and rollback.
+   No. The user must select an option and provide a justification first. The guide then covers backups, changes, expected results, verification, and rollback, and the user applies those steps manually.
 
 7. **Can the chat change a result or approve a change?**
    No. Chat responses are schema-validated and constrained to current findings, test results, approval, and the approved guide. The app does not execute chat, guide, or diagnosis text.

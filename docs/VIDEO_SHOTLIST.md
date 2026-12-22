@@ -71,7 +71,7 @@ Show all three outcomes cleanly across the guided testing section and the verifi
        ```
        Observed output:
        `Incident input complete (P1=UNCERTAIN, P2=UNCERTAIN; recommended=None).` (`transactions_intact:error`, `manifest_available:error`, `rpo_met:error`).
-   - **Narration:** *"In the local sandbox, recovery operations execute for real on isolated SQLite, journal, policy, and lockfile copies. Skipping the patch gives NO-GO; the verified rules plan restores, patches, passes all seven checks, and earns GO."*
+   - **Narration:** *"In the local practice shop—never a real system—recovery operations execute for real on isolated SQLite, journal, policy, and lockfile copies. Skipping the patch gives NO-GO; the verified rules plan restores, patches, passes all seven checks, and earns GO."*
    - **Guided Assistant testing (`5. TESTING`):** With `dashboard/guided_assistant.py` using `--planner rules`, evidenced faults (`vulnerable_restore`, `missing_transactions`, `policy_disabled`, `incompatible_patch`) reach **`GO`** (`P1=GO`) in **5. TESTING** and pre-select the matching option, `manifest_missing` remains **`UNCERTAIN`**, and unmapped advice-only inputs stay **`AI advice, not tested`** (`UNCERTAIN`).
 
 ### Shot 5 · 1:45 – 2:05 · **Approve** (`6. APPROVAL`)
