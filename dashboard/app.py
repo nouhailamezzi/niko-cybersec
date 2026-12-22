@@ -43,7 +43,105 @@ from problem_detector import (
 )
 FIXTURES = ROOT / "fixtures"
 REPORTS = ROOT / "reports"
-COLORS = {"GO":"#16834a", "NO-GO":"#bd3038", "RESTRICTED":"#c87816", "UNCERTAIN":"#687386"}
+COLORS = {"GO":"#16834a", "NO-GO":"#bd3038", "RESTRICTED":"#c87816", "UNCERTAIN":"#5c6675"}
+AI_ADVICE_COLOR = "#7c3aed"
+SEVERITY_COLORS = {
+    "critical": "#991b1b",
+    "high": "#c2410c",
+    "medium": "#b45309",
+    "moderate": "#b45309",
+    "low": "#1d4ed8",
+}
+FLOW_STEPS = ("Input", "Detect", "Diagnose", "Compare", "Approve", "Guide", "Report")
+
+
+def _badge_html(text, bg, fg="#ffffff"):
+    from html import escape
+
+    safe = escape(str(text))
+    return (
+        f"<span style='display:inline-block;background:{bg};color:{fg};"
+        "padding:2px 10px;border-radius:999px;font-size:0.78rem;font-weight:700;"
+        f"letter-spacing:0.02em;margin-right:6px;vertical-align:middle;'>{safe}</span>"
+    )
+
+
+def _severity_badge_html(severity):
+    key = str(severity or "unknown").strip().lower()
+    for token, color in SEVERITY_COLORS.items():
+        if token in key:
+            return _badge_html(severity, color)
+    return _badge_html(severity or "unknown", "#5c6675")
+
+
+def _finding_status_badge_html(status):
+    key = str(status or "unknown").strip().lower()
+    if key == "confirmed":
+        return _badge_html("confirmed", "#0f766e")
+    if key == "suspected":
+        return _badge_html("suspected", "#a16207")
+    return _badge_html(status or "unknown", "#5c6675")
+
+
+def _render_step_progress(active_index):
+    items = []
+    for idx, name in enumerate(FLOW_STEPS):
+        if idx < active_index:
+            style = (
+                "background:rgba(47,129,247,0.18);color:#9cc9ff;"
+                "border:1px solid rgba(47,129,247,0.45);"
+            )
+            prefix = f"{idx + 1}. "
+        elif idx == active_index:
+            style = (
+                "background:#2f81f7;color:#ffffff;"
+                "border:1px solid #58a6ff;font-weight:700;"
+            )
+            prefix = f"{idx + 1}. "
+        else:
+            style = (
+                "background:#161b22;color:#8b949e;"
+                "border:1px solid #30363d;"
+            )
+            prefix = f"{idx + 1}. "
+        items.append(
+            f"<div style='flex:1;text-align:center;padding:8px 6px;"
+            f"border-radius:8px;font-size:0.86rem;white-space:nowrap;{style}'>"
+            f"{prefix}{name}</div>"
+        )
+    st.markdown(
+        "<div style='display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 18px 0;'>"
+        + "".join(items)
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def _inject_ui_theme():
+    st.markdown(
+        """
+        <style>
+        .block-container {
+            padding-top: 2rem;
+            padding-bottom: 3rem;
+            max-width: 1220px;
+        }
+        h1 { font-size: 2rem !important; letter-spacing: -0.02em; margin-bottom: 0.25rem; }
+        h2 { font-size: 1.35rem !important; margin-top: 1.5rem; margin-bottom: 0.5rem; }
+        p, li, .stCaption, label { font-size: 0.96rem; line-height: 1.5; }
+        .niko-note {
+            background: rgba(47,129,247,0.10);
+            border: 1px solid rgba(47,129,247,0.35);
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin: 8px 0 12px 0;
+            color: #c9d1d9;
+            font-size: 0.92rem;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 def load_report(path=None):
     path = Path(path) if path else REPORTS / "latest.json"
     try:
@@ -313,34 +411,58 @@ def render_impact(impact):
         margin=dict(t=10, b=55, l=20, r=20),
         xaxis=dict(visible=False),
         yaxis=dict(visible=False),
-        plot_bgcolor="white",
+        plot_bgcolor="#161b22",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#e6edf3"),
     )
     st.plotly_chart(figure, width="stretch")
 
 st.set_page_config(page_title="NIKO | Recovery readiness", page_icon="🛡️", layout="wide")
+_inject_ui_theme()
 st.title("NIKO Guided Security Assistant")
 st.caption(
     "Defensive guidance only. AI text is never executed, and fixed checks and rules "
     "remain authoritative."
 )
+st.markdown(
+    "<div class='niko-note'><strong>Sandbox notice:</strong> "
+    "NIKO tests on its own practice shop, never on your real system.</div>",
+    unsafe_allow_html=True,
+)
+_active_case = st.session_state.get("guided_case")
+_active_detection = st.session_state.get("guided_detection")
+if _active_case and _active_case.get("approval"):
+    _current_step = 6 if _active_case.get("guide") else 5
+elif _active_case:
+    _current_step = 4
+elif _active_detection:
+    _current_step = 1
+else:
+    _current_step = 0
+_render_step_progress(_current_step)
+
 st.header("1. INPUT")
-problem_description = st.text_area(
-    "Describe the problem",
-    max_chars=MAX_INPUT_CHARS,
-    height=180,
-    key="guided_problem_text",
-)
-uploaded_files = st.file_uploader(
-    "Import logs, requirements.txt, or package-lock.json files (optional)",
-    type=["log", "txt", "json", "jsonl", "out"],
-    accept_multiple_files=True,
-    key="guided_detection_upload",
-)
-st.caption(
-    f"Each file is checked up to {MAX_DETECTION_FILE_BYTES:,} bytes. "
-    f"Diagnosis context is limited to {MAX_INPUT_CHARS:,} characters. "
-    "Files are read only; they are never executed or installed."
-)
+with st.container(border=True):
+    uploaded_files = st.file_uploader(
+        "Import logs, requirements.txt, or package-lock.json files (optional)",
+        type=["log", "txt", "json", "jsonl", "out"],
+        accept_multiple_files=True,
+        key="guided_detection_upload",
+    )
+    st.caption(
+        f"Each file is checked up to {MAX_DETECTION_FILE_BYTES:,} bytes. "
+        f"Diagnosis context is limited to {MAX_INPUT_CHARS:,} characters. "
+        "Files are read only; they are never executed or installed."
+    )
+    st.markdown("**Add context (optional)**")
+    problem_description = st.text_area(
+        "Describe the problem",
+        max_chars=MAX_INPUT_CHARS,
+        height=140,
+        placeholder="Add context (optional) — describe symptoms, errors, or what changed...",
+        label_visibility="collapsed",
+        key="guided_problem_text",
+    )
 
 uploaded_data = []
 oversized_uploads = []
@@ -395,25 +517,31 @@ if detection:
     elif detection["findings"]:
         st.write("Select the findings to include in diagnosis and the report:")
         for index, finding in enumerate(detection["findings"]):
-            st.markdown(f"**{finding['problem']}**")
-            st.caption(
-                f"{finding['file']}:{finding['line']} · {finding['severity']} · "
-                f"{finding['status']} · {finding['source']}"
-            )
-            if finding["source"].startswith(("OSV:", "Demo data:", "Local data:")):
-                st.caption(
-                    f"Summary: {finding.get('summary', 'unknown')} · "
-                    f"Fixed version: {finding.get('fixed_version', 'unknown')}"
+            with st.container(border=True):
+                st.markdown(
+                    _severity_badge_html(finding.get("severity"))
+                    + _finding_status_badge_html(finding.get("status"))
+                    + f" <strong>{finding['problem']}</strong>",
+                    unsafe_allow_html=True,
                 )
-            st.code(finding["evidence"])
-            if st.checkbox(
-                "Include this finding",
-                key=(
-                    f"guided_finding_{current_input_fingerprint[:12]}_"
-                    f"{index}"
-                ),
-            ):
-                selected_findings.append(finding)
+                st.caption(
+                    f"{finding['file']}:{finding['line']} · {finding['severity']} · "
+                    f"{finding['status']} · {finding['source']}"
+                )
+                if finding["source"].startswith(("OSV:", "Demo data:", "Local data:")):
+                    st.caption(
+                        f"Summary: {finding.get('summary', 'unknown')} · "
+                        f"Fixed version: {finding.get('fixed_version', 'unknown')}"
+                    )
+                st.code(finding["evidence"])
+                if st.checkbox(
+                    "Include this finding",
+                    key=(
+                        f"guided_finding_{current_input_fingerprint[:12]}_"
+                        f"{index}"
+                    ),
+                ):
+                    selected_findings.append(finding)
     for warning in detection["warnings"]:
         st.warning(warning)
     st.markdown("**Not checked**")
@@ -497,36 +625,48 @@ if guided_case:
     if not diagnosis["likely_causes"]:
         st.info("No likely cause was identified from the supplied text.")
     for index, cause in enumerate(diagnosis["likely_causes"], start=1):
-        st.subheader(f"Possible cause {index} · {cause['confidence']:.0%} confidence")
-        st.caption("AI suspicion, not confirmed — this is not a verified finding.")
-        st.text(cause["cause"])
-        if cause["evidence"]:
-            st.markdown("**Evidence from the redacted input**")
-            for excerpt in cause["evidence"]:
-                st.code(excerpt)
-        else:
-            st.info("No direct evidence excerpt was supplied; confidence is only a hypothesis.")
-        st.markdown("**Missing information**")
-        st.text(", ".join(cause["missing_information"]) or "None listed.")
-        st.markdown("**Safe read-only check**")
-        st.text(cause["safe_read_only_check"])
+        with st.container(border=True):
+            st.subheader(f"Possible cause {index} · {cause['confidence']:.0%} confidence")
+            st.caption("AI suspicion, not confirmed — this is not a verified finding.")
+            st.text(cause["cause"])
+            if cause["evidence"]:
+                st.markdown("**Evidence from the redacted input**")
+                for excerpt in cause["evidence"]:
+                    st.code(excerpt)
+            else:
+                st.info("No direct evidence excerpt was supplied; confidence is only a hypothesis.")
+            st.markdown("**Missing information**")
+            st.text(", ".join(cause["missing_information"]) or "None listed.")
+            st.markdown("**Safe read-only check**")
+            st.text(cause["safe_read_only_check"])
 
     st.header("4. SOLUTIONS")
     for option in diagnosis["solutions"]:
-        st.text(f"{option['id']} · {option['title']}")
-        st.text(option["approach"])
-        st.caption(f"Mapped existing strategy: {option['strategy_id']}")
-        st.text("Pros: " + "; ".join(option["pros"]))
-        st.text("Cons: " + "; ".join(option["cons"]))
-        st.text(
-            f"Effort: {option['effort']} · Downtime: {option['downtime']} · "
-            f"Data-loss risk: {option['data_loss_risk']}"
-        )
-        st.text("Rollback approach: " + option["rollback"])
+        with st.container(border=True):
+            st.markdown(f"**{option['id']} · {option['title']}**")
+            st.text(option["approach"])
+            st.caption(f"Mapped existing strategy: {option['strategy_id']}")
+            st.text("Pros: " + "; ".join(option["pros"]))
+            st.text("Cons: " + "; ".join(option["cons"]))
+            st.text(
+                f"Effort: {option['effort']} · Downtime: {option['downtime']} · "
+                f"Data-loss risk: {option['data_loss_risk']}"
+            )
+            st.text("Rollback approach: " + option["rollback"])
 
     testing = guided_case["testing"]
     st.header("5. TESTING")
     st.subheader(f"Status: {testing['status']}")
+    status_badge = _badge_html(
+        testing["status"],
+        COLORS.get(testing["status"], COLORS["UNCERTAIN"]),
+    )
+    label_badge = (
+        _badge_html(testing["label"], AI_ADVICE_COLOR)
+        if testing.get("label") == "AI advice, not tested"
+        else _badge_html(testing.get("label", ""), "#1f6feb")
+    )
+    st.markdown(status_badge + label_badge, unsafe_allow_html=True)
     st.caption(testing["label"])
     st.text(testing["message"])
     if testing["options"]:
@@ -535,22 +675,28 @@ if guided_case:
             "rules. AI solution text was not executed."
         )
         for result in testing["options"]:
-            st.markdown(
-                f"**{result['option_id']} · Strategy {result['strategy_id']}: "
-                f"{result['decision']}** · {result['duration_seconds']:.3f}s"
-            )
-            st.dataframe(
-                [
-                    {
-                        "Check": check["id"],
-                        "Status": check["status"].upper(),
-                        "Evidence": check["detail"],
-                    }
-                    for check in result["checks"]
-                ],
-                width="stretch",
-                hide_index=True,
-            )
+            with st.container(border=True):
+                st.markdown(
+                    _badge_html(
+                        result["decision"],
+                        COLORS.get(result["decision"], COLORS["UNCERTAIN"]),
+                    )
+                    + f" <strong>{result['option_id']} · Strategy {result['strategy_id']}</strong> "
+                    f"· {result['duration_seconds']:.3f}s",
+                    unsafe_allow_html=True,
+                )
+                st.dataframe(
+                    [
+                        {
+                            "Check": check["id"],
+                            "Status": check["status"].upper(),
+                            "Evidence": check["detail"],
+                        }
+                        for check in result["checks"]
+                    ],
+                    width="stretch",
+                    hide_index=True,
+                )
     if testing["recommended_option_id"]:
         recommended_option = next(
             option
@@ -713,10 +859,12 @@ if guided_case:
         key="guided_report_download",
     )
 
-show_existing_dashboard = st.checkbox(
-    "Open existing fixed-strategy dashboard",
-    value=False,
-)
+st.divider()
+with st.expander("Existing fixed-strategy dashboard (legacy view)", expanded=False):
+    show_existing_dashboard = st.checkbox(
+        "Open existing fixed-strategy dashboard",
+        value=False,
+    )
 if not show_existing_dashboard:
     st.stop()
 
