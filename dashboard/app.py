@@ -138,6 +138,15 @@ def _inject_ui_theme():
             color: #c9d1d9;
             font-size: 0.92rem;
         }
+        .st-key-niko_sticky_header {
+            position: sticky;
+            top: 2.875rem;
+            z-index: 999;
+            background: #0d1117;
+            border-bottom: 1px solid #30363d;
+            padding: 0.5rem 0 0.6rem 0;
+            margin-bottom: 0.75rem;
+        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -424,22 +433,23 @@ st.set_page_config(
     layout="wide",
 )
 _inject_ui_theme()
-if LOGO_PATH.is_file():
-    _logo_col, _title_col = st.columns([1, 7], vertical_alignment="center")
-    with _logo_col:
-        st.image(str(LOGO_PATH), width=96)
-    with _title_col:
+with st.container(key="niko_sticky_header"):
+    if LOGO_PATH.is_file():
+        _logo_col, _title_col = st.columns([1, 7], vertical_alignment="center")
+        with _logo_col:
+            st.image(str(LOGO_PATH), width=76)
+        with _title_col:
+            st.title("NIKO Guided Security Assistant")
+            st.caption(
+                "Defensive guidance only. AI text is never executed, and fixed checks and rules "
+                "remain authoritative."
+            )
+    else:
         st.title("NIKO Guided Security Assistant")
         st.caption(
             "Defensive guidance only. AI text is never executed, and fixed checks and rules "
             "remain authoritative."
         )
-else:
-    st.title("NIKO Guided Security Assistant")
-    st.caption(
-        "Defensive guidance only. AI text is never executed, and fixed checks and rules "
-        "remain authoritative."
-    )
 st.markdown(
     "<div class='niko-note'><strong>Sandbox notice:</strong> "
     "NIKO tests on its own practice shop, never on your real system.</div>",
