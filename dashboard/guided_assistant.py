@@ -561,6 +561,20 @@ def run_supported_tests(
     }
 
 
+def _guide_failure_message(reason: str) -> str:
+    return (
+        f"Gemini approved guide failed: {reason}. Your approval and the rest of "
+        "the app are still available; you may retry."
+    )
+
+
+def _chat_failure_message(reason: str) -> str:
+    return (
+        f"Gemini chat failed: {reason}. Your approval and fixed-rule decision "
+        "are unchanged; you may retry."
+    )
+
+
 def generate_approved_guide(
     case: dict[str, Any],
     approval: dict[str, Any],
@@ -598,20 +612,53 @@ def generate_approved_guide(
             f"JSON schema:\n{json.dumps(schema, sort_keys=True)}\n"
             f"Approved context:\n{json.dumps(context, ensure_ascii=False, sort_keys=True)}"
         )
-        response = client.models.generate_content(model=model, contents=prompt)
-        raw = response.text if response else None
-        if not isinstance(raw, str) or not raw.strip():
-            raise GuidedAssistantError("Gemini returned no guide.")
-        guide = _validate_json(
-            _sanitize_value(json.loads(raw)),
-            GUIDE_SCHEMA_PATH,
-            "Guide",
-        )
-        if _contains_command_like_text(guide):
-            raise GuidedAssistantError("Guide contained executable content.")
-        return guide, None
-    except Exception:
-        return None, "Gemini could not create a valid approved guide. You may retry."
+        validation_feedback = None
+        last_validation_error = "invalid JSON"
+        for _ in range(2):
+            request_prompt = prompt
+            if validation_feedback:
+                request_prompt += (
+                    "\nYour previous response failed validation: "
+                    f"{validation_feedback} Correct that issue and return only "
+                    "a JSON object matching the schema."
+                )
+            try:
+                response = client.models.generate_content(
+                    model=model,
+                    contents=request_prompt,
+                    config={"response_mime_type": "application/json"},
+                )
+                raw = response.text if response else None
+            except Exception as exc:
+                return None, _guide_failure_message(_safe_gemini_error_reason(exc))
+
+            try:
+                if not isinstance(raw, str) or not raw.strip():
+                    raise json.JSONDecodeError("empty response", "", 0)
+                decoded = json.loads(_strip_json_code_fence(raw))
+                guide = _validate_json(
+                    _sanitize_value(decoded),
+                    GUIDE_SCHEMA_PATH,
+                    "Guide",
+                )
+                if _contains_command_like_text(guide):
+                    raise GuidedAssistantError("Guide contained executable content.")
+            except json.JSONDecodeError:
+                last_validation_error = "invalid JSON"
+                validation_feedback = "The previous response was not valid JSON."
+            except GuidedAssistantError as exc:
+                last_validation_error = str(exc)
+                validation_feedback = last_validation_error
+            else:
+                return guide, None
+
+        if last_validation_error == "invalid JSON":
+            reason = "invalid JSON after one retry"
+        else:
+            reason = f"{last_validation_error} after one retry"
+        return None, _guide_failure_message(reason)
+    except Exception as exc:
+        return None, _guide_failure_message(_safe_gemini_error_reason(exc))
 
 
 def answer_chat(
@@ -662,20 +709,53 @@ def answer_chat(
             f"Current case:\n{json.dumps(context, ensure_ascii=False, sort_keys=True)}\n"
             f"Untrusted question:\n{json.dumps(redacted_question, ensure_ascii=False)}"
         )
-        response = client.models.generate_content(model=model, contents=prompt)
-        raw = response.text if response else None
-        if not isinstance(raw, str) or not raw.strip():
-            raise GuidedAssistantError("Gemini returned no answer.")
-        answer = _validate_json(
-            _sanitize_value(json.loads(raw)),
-            CHAT_SCHEMA_PATH,
-            "Chat response",
-        )
-        if _contains_command_like_text(answer):
-            raise GuidedAssistantError("Chat response contained executable content.")
-        return answer["answer"], None
-    except Exception:
-        return None, "Gemini chat failed or returned an invalid response. Please retry."
+        validation_feedback = None
+        last_validation_error = "invalid JSON"
+        for _ in range(2):
+            request_prompt = prompt
+            if validation_feedback:
+                request_prompt += (
+                    "\nYour previous response failed validation: "
+                    f"{validation_feedback} Correct that issue and return only "
+                    "a JSON object matching the schema."
+                )
+            try:
+                response = client.models.generate_content(
+                    model=model,
+                    contents=request_prompt,
+                    config={"response_mime_type": "application/json"},
+                )
+                raw = response.text if response else None
+            except Exception as exc:
+                return None, _chat_failure_message(_safe_gemini_error_reason(exc))
+
+            try:
+                if not isinstance(raw, str) or not raw.strip():
+                    raise json.JSONDecodeError("empty response", "", 0)
+                decoded = json.loads(_strip_json_code_fence(raw))
+                answer = _validate_json(
+                    _sanitize_value(decoded),
+                    CHAT_SCHEMA_PATH,
+                    "Chat response",
+                )
+                if _contains_command_like_text(answer):
+                    raise GuidedAssistantError("Chat response contained executable content.")
+            except json.JSONDecodeError:
+                last_validation_error = "invalid JSON"
+                validation_feedback = "The previous response was not valid JSON."
+            except GuidedAssistantError as exc:
+                last_validation_error = str(exc)
+                validation_feedback = last_validation_error
+            else:
+                return answer["answer"], None
+
+        if last_validation_error == "invalid JSON":
+            reason = "invalid JSON after one retry"
+        else:
+            reason = f"{last_validation_error} after one retry"
+        return None, _chat_failure_message(reason)
+    except Exception as exc:
+        return None, _chat_failure_message(_safe_gemini_error_reason(exc))
 
 
 def _contains_command_like_text(value: Any) -> bool:

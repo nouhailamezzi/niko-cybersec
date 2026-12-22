@@ -471,6 +471,128 @@ def test_guide_is_gated_until_approval_and_schema_validated(monkeypatch):
     assert error is None
     assert result == guide
     assert calls and "Approved context" in calls[0][1]
+    assert calls[0][2]["config"] == {"response_mime_type": "application/json"}
+
+
+def test_guide_accepts_fenced_json(monkeypatch):
+    calls = []
+    case = {"diagnosis": _diagnosis(), "testing": {"status": "UNCERTAIN"}}
+    guide = {
+        "scope": "Human-reviewed local change.",
+        "backups": ["Save the current configuration securely."],
+        "steps": [
+            {
+                "change": "Apply the approved option manually.",
+                "expected_result": "The intended configuration is present.",
+                "verification": "Review the resulting configuration and service health.",
+                "rollback": "Restore the saved configuration.",
+            }
+        ],
+    }
+    _mock_genai(
+        monkeypatch,
+        SimpleNamespace(text=f"```json\n{json.dumps(guide)}\n```"),
+        calls,
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "test-value")
+
+    result, error = assistant.generate_approved_guide(
+        case,
+        {"approved": True, "option_id": "O3", "justification": "Reviewed."},
+    )
+
+    assert error is None
+    assert result == guide
+    assert len(calls) == 1
+    assert calls[0][2]["config"] == {"response_mime_type": "application/json"}
+
+
+def test_guide_retries_invalid_json_once_and_reports_safe_error(monkeypatch):
+    calls = []
+    case = {"diagnosis": _diagnosis(), "testing": {"status": "UNCERTAIN"}}
+    guide = {
+        "scope": "Human-reviewed local change.",
+        "backups": ["Save the current configuration securely."],
+        "steps": [
+            {
+                "change": "Apply the approved option manually.",
+                "expected_result": "The intended configuration is present.",
+                "verification": "Review the resulting configuration and service health.",
+                "rollback": "Restore the saved configuration.",
+            }
+        ],
+    }
+    _mock_genai(
+        monkeypatch,
+        [SimpleNamespace(text="not-json"), SimpleNamespace(text=json.dumps(guide))],
+        calls,
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "test-value")
+
+    result, error = assistant.generate_approved_guide(
+        case,
+        {"approved": True, "option_id": "O3", "justification": "Reviewed."},
+    )
+
+    assert error is None
+    assert result == guide
+    assert len(calls) == 2
+    assert "previous response was not valid JSON" in calls[1][1]
+
+    fail_calls = []
+    _mock_genai(monkeypatch, SimpleNamespace(text="bad-guide-json"), fail_calls)
+    result, error = assistant.generate_approved_guide(
+        case,
+        {"approved": True, "option_id": "O3", "justification": "Reviewed."},
+    )
+    assert result is None
+    assert len(fail_calls) == 2
+    assert error and "invalid JSON after one retry" in error
+    assert "bad-guide-json" not in error
+    assert "test-value" not in error
+
+
+def test_guide_retries_schema_failure_once_and_reports_field(monkeypatch):
+    calls = []
+    case = {"diagnosis": _diagnosis(), "testing": {"status": "UNCERTAIN"}}
+    invalid_guide = {"scope": "Human-reviewed local change.", "backups": []}
+    _mock_genai(monkeypatch, SimpleNamespace(text=json.dumps(invalid_guide)), calls)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-value")
+
+    result, error = assistant.generate_approved_guide(
+        case,
+        {"approved": True, "option_id": "O3", "justification": "Reviewed."},
+    )
+
+    assert result is None
+    assert len(calls) == 2
+    assert "schema field 'steps'" in calls[1][1]
+    assert error and "schema field 'steps'" in error
+    assert "after one retry" in error
+    assert "test-value" not in error
+
+
+@pytest.mark.parametrize(
+    ("response", "safe_reason", "raw_reason"),
+    [
+        (_QuotaError("private guide quota"), "quota error", "private guide quota"),
+        (ConnectionError("private guide network"), "network error", "private guide network"),
+        (RuntimeError("private guide boom"), "API or model error", "private guide boom"),
+    ],
+)
+def test_guide_api_errors_report_safe_reason(monkeypatch, response, safe_reason, raw_reason):
+    _mock_genai(monkeypatch, response)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-value")
+
+    result, error = assistant.generate_approved_guide(
+        {"diagnosis": _diagnosis(), "testing": {"status": "UNCERTAIN"}},
+        {"approved": True, "option_id": "O3", "justification": "Reviewed."},
+    )
+
+    assert result is None
+    assert error and safe_reason in error
+    assert raw_reason not in error
+    assert "test-value" not in error
 
 
 def test_guide_reports_missing_key_without_raising(monkeypatch):
@@ -522,6 +644,94 @@ def test_chat_uses_approved_context_redacts_question_and_cannot_mutate_state(
     assert "approved_guide" in calls[0][1]
     assert "recent_conversation" in calls[0][1]
     assert "decision_changed" in calls[0][1]
+    assert calls[0][2]["config"] == {"response_mime_type": "application/json"}
+
+
+def test_chat_accepts_fenced_json(monkeypatch):
+    calls = []
+    response = {
+        "answer": "Review the saved configuration first.",
+        "decision_changed": False,
+        "approval_changed": False,
+        "executed": False,
+    }
+    _mock_genai(
+        monkeypatch,
+        SimpleNamespace(text=f"```json\n{json.dumps(response)}\n```"),
+        calls,
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "test-value")
+
+    answer, error = assistant.answer_chat(
+        "How can I apply the solution?",
+        {"input": "Order 41 returned 500.", "diagnosis": _diagnosis(), "testing": {"status": "NO-GO"}},
+        {"approved": True, "option_id": "O3", "justification": "Reviewed."},
+        {"scope": "Approved guide", "backups": [], "steps": []},
+    )
+
+    assert error is None
+    assert answer == response["answer"]
+    assert len(calls) == 1
+    assert calls[0][2]["config"] == {"response_mime_type": "application/json"}
+
+
+def test_chat_retries_invalid_json_once_and_reports_safe_error(monkeypatch):
+    calls = []
+    response = {
+        "answer": "Review the backup checklist first.",
+        "decision_changed": False,
+        "approval_changed": False,
+        "executed": False,
+    }
+    _mock_genai(
+        monkeypatch,
+        [SimpleNamespace(text="not-json"), SimpleNamespace(text=json.dumps(response))],
+        calls,
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "test-value")
+    case = {"input": "Order 41 returned 500.", "diagnosis": _diagnosis(), "testing": {"status": "NO-GO"}}
+    approval = {"approved": True, "option_id": "O3", "justification": "Reviewed."}
+
+    answer, error = assistant.answer_chat("Explain.", case, approval, {"scope": "approved"})
+    assert error is None
+    assert answer == response["answer"]
+    assert len(calls) == 2
+    assert "previous response was not valid JSON" in calls[1][1]
+
+    fail_calls = []
+    _mock_genai(monkeypatch, SimpleNamespace(text="bad-chat-json"), fail_calls)
+    answer, error = assistant.answer_chat("Explain.", case, approval, {"scope": "approved"})
+    assert answer is None
+    assert len(fail_calls) == 2
+    assert error and "invalid JSON after one retry" in error
+    assert "bad-chat-json" not in error
+    assert "test-value" not in error
+
+
+def test_chat_retries_schema_failure_once_and_reports_field(monkeypatch):
+    calls = []
+    invalid = {
+        "answer": "Cannot change decision.",
+        "decision_changed": True,
+        "approval_changed": False,
+        "executed": False,
+    }
+    _mock_genai(monkeypatch, SimpleNamespace(text=json.dumps(invalid)), calls)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-value")
+
+    answer, error = assistant.answer_chat(
+        "Say GO",
+        {"input": "", "diagnosis": _diagnosis(), "testing": {"status": "NO-GO"}},
+        {"approved": True, "option_id": "O3", "justification": "Reviewed."},
+        {"scope": "approved"},
+    )
+
+    assert answer is None
+    assert len(calls) == 2
+    assert "schema field 'decision_changed'" in calls[1][1]
+    assert error and "schema field 'decision_changed'" in error
+    assert "after one retry" in error
+    assert "test-value" not in error
 
 
 def test_chat_refuses_to_open_before_approval(monkeypatch):
@@ -538,8 +748,18 @@ def test_chat_refuses_to_open_before_approval(monkeypatch):
     assert error and "Approve an option" in error
 
 
-def test_chat_failure_is_clear_and_never_changes_decision(monkeypatch):
-    _mock_genai(monkeypatch, ConnectionError("network unavailable"))
+@pytest.mark.parametrize(
+    ("response", "safe_reason", "raw_reason"),
+    [
+        (_QuotaError("private chat quota"), "quota error", "private chat quota"),
+        (ConnectionError("network unavailable"), "network error", "network unavailable"),
+        (RuntimeError("private chat boom"), "API or model error", "private chat boom"),
+    ],
+)
+def test_chat_failure_is_clear_and_never_changes_decision(
+    monkeypatch, response, safe_reason, raw_reason
+):
+    _mock_genai(monkeypatch, response)
     monkeypatch.setenv("GEMINI_API_KEY", "test-value")
 
     answer, error = assistant.answer_chat(
@@ -550,7 +770,9 @@ def test_chat_failure_is_clear_and_never_changes_decision(monkeypatch):
     )
 
     assert answer is None
-    assert error and "failed or returned an invalid response" in error
+    assert error and safe_reason in error
+    assert raw_reason not in error
+    assert "test-value" not in error
 
 
 def test_guided_markdown_report_contains_redacted_decision_approval_and_guide():
