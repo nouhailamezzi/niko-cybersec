@@ -118,40 +118,59 @@ def _render_step_progress(active_index):
 
 
 def _inject_ui_theme():
+    theme_type = "light"
+    try:
+        detected = getattr(getattr(st.context, "theme", None), "type", None)
+        if detected in ("light", "dark"):
+            theme_type = detected
+    except Exception:
+        theme_type = "light"
+
+    if theme_type == "dark":
+        header_bg = "#0e1117"
+        header_border = "#30363d"
+        header_shadow = "0 2px 10px rgba(0,0,0,0.45)"
+        note_text = "#c9d1d9"
+    else:
+        header_bg = "#ffffff"
+        header_border = "#d0d7de"
+        header_shadow = "0 2px 10px rgba(0,0,0,0.08)"
+        note_text = "#24292f"
+
     st.markdown(
-        """
+        f"""
         <style>
-        .block-container {
-            padding-top: 9.25rem;
+        .block-container {{
+            padding-top: 9.75rem !important;
             padding-bottom: 3rem;
             max-width: 1220px;
-        }
-        h1 { font-size: 1.85rem !important; letter-spacing: -0.02em; margin-bottom: 0.15rem !important; padding-top: 0 !important; }
-        h2 { font-size: 1.35rem !important; margin-top: 1.5rem; margin-bottom: 0.5rem; }
-        p, li, .stCaption, label { font-size: 0.96rem; line-height: 1.5; }
-        .niko-note {
+        }}
+        h1 {{ font-size: 1.85rem !important; letter-spacing: -0.02em; margin-bottom: 0.15rem !important; padding-top: 0 !important; }}
+        h2 {{ font-size: 1.35rem !important; margin-top: 1.5rem; margin-bottom: 0.5rem; }}
+        p, li, .stCaption, label {{ font-size: 0.96rem; line-height: 1.5; }}
+        .niko-note {{
             background: rgba(47,129,247,0.10);
             border: 1px solid rgba(47,129,247,0.35);
             border-radius: 8px;
             padding: 10px 14px;
             margin: 8px 0 12px 0;
-            color: var(--text-color);
+            color: {note_text};
             font-size: 0.92rem;
-        }
-        .st-key-niko_sticky_header {
+        }}
+        .st-key-niko_sticky_header {{
             position: fixed;
-            top: 3.25rem;
+            top: 3.5rem;
             left: 0;
             right: 0;
             z-index: 999;
-            background: var(--background-color);
-            border-bottom: 1px solid rgba(128,128,128,0.28);
+            background-color: {header_bg} !important;
+            border-bottom: 1px solid {header_border};
             padding: 0.55rem 2.25rem 0.65rem 2.25rem;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.10);
-        }
-        .st-key-niko_sticky_header [data-testid="stCaptionContainer"] {
+            box-shadow: {header_shadow};
+        }}
+        .st-key-niko_sticky_header [data-testid="stCaptionContainer"] {{
             margin-bottom: 0 !important;
-        }
+        }}
         </style>
         """,
         unsafe_allow_html=True,
