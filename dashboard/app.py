@@ -873,10 +873,10 @@ for col, strategy in zip(cols, strategies):
         col.markdown(f"<span style='background:{COLORS.get(decision,COLORS['UNCERTAIN'])};color:white;padding:5px 12px;border-radius:14px;font-weight:700'>{decision}</span>", unsafe_allow_html=True)
         col.write("")
         col.dataframe([{"Check":c.get("id","?"),"Critical":c.get("critical",False),"Status":c.get("status","error").upper(),"Detail":c.get("detail","No detail")} for c in strategy.get("checks",[])], width="stretch", hide_index=True)
-        source = strategy.get("source")
-        if source:
-            rationale_origin = "rules-generated" if source == "rules" else "AI-generated"
-            col.caption(f"Source: {source} · {rationale_origin} rationale")
+        strategy_source = strategy.get("source")
+        if strategy_source:
+            rationale_origin = "rules-generated" if strategy_source == "rules" else "AI-generated"
+            col.caption(f"Source: {strategy_source} · {rationale_origin} rationale")
             col.text(strategy.get("rationale", ""))
             col.dataframe(
                 [

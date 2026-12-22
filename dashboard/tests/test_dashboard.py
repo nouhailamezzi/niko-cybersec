@@ -704,3 +704,31 @@ def test_scenario_runs_through_dashboard_and_real_cli(
     assert report["incident"]["faults"] == app.SCENARIO_EXAMPLES[scenario]["faults"]
     decisions = {strategy["id"]: strategy["decision"] for strategy in report["strategies"]}
     assert decisions == {"A":"NO-GO", "B":"NO-GO", "C":expected_c}
+
+
+def test_human_approval_button_does_not_shadow_report_source(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    approvals_path = ROOT / "reports" / "approvals.json"
+    prior_bytes = approvals_path.read_bytes() if approvals_path.exists() else None
+    try:
+        test_app = _show_existing_dashboard(
+            AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+        )
+        next(button for button in test_app.button if button.label == "Save human decision").click().run(timeout=30)
+        assert not test_app.exception
+        assert any("justification note is required" in item.value.lower() for item in test_app.error)
+
+        next(item for item in test_app.text_area if item.label == "Justification note").set_value(
+            "Verified default scenario evidence."
+        ).run(timeout=30)
+        next(button for button in test_app.button if button.label == "Save human decision").click().run(timeout=30)
+        assert not test_app.exception
+        assert any("Human decision saved" in item.value for item in test_app.success)
+        saved = json.loads(approvals_path.read_text(encoding="utf-8"))
+        assert saved["decision"] == "approve"
+        assert saved["justification"] == "Verified default scenario evidence."
+    finally:
+        if prior_bytes is None:
+            approvals_path.unlink(missing_ok=True)
+        else:
+            approvals_path.write_bytes(prior_bytes)
