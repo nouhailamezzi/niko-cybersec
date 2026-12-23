@@ -55,57 +55,35 @@ SEVERITY_COLORS = {
 FLOW_STEPS = ("Input", "Detect", "Diagnose", "Compare", "Approve", "Guide", "Report")
 
 
-def _current_theme_type():
-    try:
-        detected = getattr(getattr(st.context, "theme", None), "type", None)
-        if detected in ("light", "dark"):
-            return detected
-    except Exception:
-        pass
-    return "light"
+DARK_PALETTE = {
+    "bg": "#0d1117",
+    "surface": "#161b22",
+    "border": "#30363d",
+    "text": "#e6edf3",
+    "muted": "#b1bac4",
+    "accent": "#2f81f7",
+    "accent_dark": "#1d4ed8",
+    "header_bg": "#0d1117",
+    "header_border": "#30363d",
+    "title_fg": "#f0f6fc",
+    "subtitle_fg": "#b1bac4",
+    "note_bg": "#152238",
+    "note_border": "#2f81f7",
+    "note_fg": "#e6edf3",
+    "step_done_bg": "#152238",
+    "step_done_fg": "#93c5fd",
+    "step_done_border": "#2f81f7",
+    "step_active_bg": "#1d4ed8",
+    "step_active_fg": "#ffffff",
+    "step_active_border": "#3b82f6",
+    "step_idle_bg": "#161b22",
+    "step_idle_fg": "#b1bac4",
+    "step_idle_border": "#30363d",
+}
 
 
-def _theme_palette(theme_type=None):
-    mode = theme_type or _current_theme_type()
-    if mode == "dark":
-        return {
-            "header_bg": "#0d1117",
-            "header_border": "#30363d",
-            "header_shadow": "0 2px 12px rgba(0,0,0,0.55)",
-            "title_fg": "#f0f6fc",
-            "subtitle_fg": "#b1bac4",
-            "note_bg": "#152238",
-            "note_border": "#2f81f7",
-            "note_fg": "#e6edf3",
-            "step_done_bg": "#152238",
-            "step_done_fg": "#93c5fd",
-            "step_done_border": "#2f81f7",
-            "step_active_bg": "#1d4ed8",
-            "step_active_fg": "#ffffff",
-            "step_active_border": "#3b82f6",
-            "step_idle_bg": "#161b22",
-            "step_idle_fg": "#b1bac4",
-            "step_idle_border": "#30363d",
-        }
-    return {
-        "header_bg": "#ffffff",
-        "header_border": "#d0d7de",
-        "header_shadow": "0 2px 10px rgba(0,0,0,0.08)",
-        "title_fg": "#111827",
-        "subtitle_fg": "#374151",
-        "note_bg": "#e8f1fc",
-        "note_border": "#1d4ed8",
-        "note_fg": "#1e3a5f",
-        "step_done_bg": "#dbeafe",
-        "step_done_fg": "#1e40af",
-        "step_done_border": "#60a5fa",
-        "step_active_bg": "#1d4ed8",
-        "step_active_fg": "#ffffff",
-        "step_active_border": "#1e40af",
-        "step_idle_bg": "#f3f4f6",
-        "step_idle_fg": "#374151",
-        "step_idle_border": "#d1d5db",
-    }
+def _theme_palette():
+    return DARK_PALETTE
 
 
 def _badge_html(text, bg, fg="#ffffff"):
@@ -145,23 +123,20 @@ def _render_step_progress(active_index):
                 f"background:{pal['step_done_bg']};color:{pal['step_done_fg']};"
                 f"border:1px solid {pal['step_done_border']};"
             )
-            prefix = f"{idx + 1}. "
         elif idx == active_index:
             style = (
                 f"background:{pal['step_active_bg']};color:{pal['step_active_fg']};"
                 f"border:1px solid {pal['step_active_border']};font-weight:700;"
             )
-            prefix = f"{idx + 1}. "
         else:
             style = (
                 f"background:{pal['step_idle_bg']};color:{pal['step_idle_fg']};"
                 f"border:1px solid {pal['step_idle_border']};"
             )
-            prefix = f"{idx + 1}. "
         items.append(
             f"<div style='flex:1;text-align:center;padding:8px 6px;"
             f"border-radius:8px;font-size:0.86rem;white-space:nowrap;{style}'>"
-            f"{prefix}{name}</div>"
+            f"{idx + 1}. {name}</div>"
         )
     st.markdown(
         "<div style='display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 18px 0;'>"
@@ -176,14 +151,31 @@ def _inject_ui_theme():
     st.markdown(
         f"""
         <style>
+        html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
+            background-color: {pal['bg']} !important;
+            color: {pal['text']} !important;
+        }}
+        [data-testid="stHeader"] {{
+            background-color: {pal['bg']} !important;
+            border-bottom: none !important;
+        }}
+        [data-testid="stSidebar"] {{
+            background-color: {pal['surface']} !important;
+            border-right: 1px solid {pal['border']} !important;
+        }}
         .block-container {{
-            padding-top: 9.75rem !important;
+            padding-top: 8.75rem !important;
             padding-bottom: 3rem;
             max-width: 1220px;
         }}
-        h1 {{ font-size: 1.85rem !important; letter-spacing: -0.02em; margin-bottom: 0.15rem !important; padding-top: 0 !important; }}
-        h2 {{ font-size: 1.35rem !important; margin-top: 1.5rem; margin-bottom: 0.5rem; }}
-        p, li, .stCaption, label {{ font-size: 0.96rem; line-height: 1.5; }}
+        h1 {{ font-size: 1.85rem !important; letter-spacing: -0.02em; margin: 0 0 0.15rem 0 !important; padding-top: 0 !important; color: {pal['title_fg']} !important; }}
+        h2 {{ font-size: 1.35rem !important; margin-top: 1.5rem; margin-bottom: 0.5rem; color: {pal['title_fg']} !important; }}
+        h3 {{ color: {pal['title_fg']} !important; }}
+        p, li, label {{ font-size: 0.96rem; line-height: 1.5; color: {pal['text']}; }}
+        [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{
+            color: {pal['subtitle_fg']} !important;
+            opacity: 1 !important;
+        }}
         .niko-note {{
             background: {pal['note_bg']};
             border: 1px solid {pal['note_border']};
@@ -195,24 +187,23 @@ def _inject_ui_theme():
         }}
         .st-key-niko_sticky_header {{
             position: fixed;
-            top: 3.5rem;
+            top: 2.875rem;
             left: 0;
             right: 0;
             z-index: 999;
             background-color: {pal['header_bg']} !important;
             border-bottom: 1px solid {pal['header_border']};
-            padding: 0.55rem 2.25rem 0.65rem 2.25rem;
-            box-shadow: {pal['header_shadow']};
+            padding: 0.5rem 2.25rem 0.6rem 2.25rem;
         }}
         .st-key-niko_sticky_header [data-testid="stHorizontalBlock"] {{
             justify-content: flex-start !important;
             align-items: center !important;
-            gap: 0.75rem !important;
+            gap: 16px !important;
         }}
         .st-key-niko_sticky_header [data-testid="column"]:first-child {{
-            flex: 0 0 76px !important;
-            min-width: 76px !important;
-            max-width: 76px !important;
+            flex: 0 0 72px !important;
+            min-width: 72px !important;
+            max-width: 72px !important;
         }}
         .st-key-niko_sticky_header [data-testid="column"]:last-child {{
             flex: 1 1 auto !important;
@@ -226,6 +217,15 @@ def _inject_ui_theme():
             color: {pal['subtitle_fg']} !important;
             opacity: 1 !important;
             margin-bottom: 0 !important;
+        }}
+        [data-testid="stFileUploaderDropzone"] {{
+            background-color: {pal['surface']} !important;
+            border: 1px dashed {pal['border']} !important;
+            color: {pal['text']} !important;
+        }}
+        [data-testid="stVerticalBlockBorderWrapper"] {{
+            background-color: {pal['surface']} !important;
+            border-color: {pal['border']} !important;
         }}
         </style>
         """,
