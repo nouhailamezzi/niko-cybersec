@@ -43,16 +43,69 @@ from problem_detector import (
 )
 FIXTURES = ROOT / "fixtures"
 REPORTS = ROOT / "reports"
-COLORS = {"GO":"#16834a", "NO-GO":"#bd3038", "RESTRICTED":"#c87816", "UNCERTAIN":"#5c6675"}
-AI_ADVICE_COLOR = "#7c3aed"
+COLORS = {"GO":"#146c43", "NO-GO":"#b4232c", "RESTRICTED":"#9a4d00", "UNCERTAIN":"#4b5563"}
+AI_ADVICE_COLOR = "#6d28d9"
 SEVERITY_COLORS = {
     "critical": "#991b1b",
-    "high": "#c2410c",
-    "medium": "#b45309",
-    "moderate": "#b45309",
+    "high": "#9a3412",
+    "medium": "#854d0e",
+    "moderate": "#854d0e",
     "low": "#1d4ed8",
 }
 FLOW_STEPS = ("Input", "Detect", "Diagnose", "Compare", "Approve", "Guide", "Report")
+
+
+def _current_theme_type():
+    try:
+        detected = getattr(getattr(st.context, "theme", None), "type", None)
+        if detected in ("light", "dark"):
+            return detected
+    except Exception:
+        pass
+    return "light"
+
+
+def _theme_palette(theme_type=None):
+    mode = theme_type or _current_theme_type()
+    if mode == "dark":
+        return {
+            "header_bg": "#0d1117",
+            "header_border": "#30363d",
+            "header_shadow": "0 2px 12px rgba(0,0,0,0.55)",
+            "title_fg": "#f0f6fc",
+            "subtitle_fg": "#b1bac4",
+            "note_bg": "#152238",
+            "note_border": "#2f81f7",
+            "note_fg": "#e6edf3",
+            "step_done_bg": "#152238",
+            "step_done_fg": "#93c5fd",
+            "step_done_border": "#2f81f7",
+            "step_active_bg": "#1d4ed8",
+            "step_active_fg": "#ffffff",
+            "step_active_border": "#3b82f6",
+            "step_idle_bg": "#161b22",
+            "step_idle_fg": "#b1bac4",
+            "step_idle_border": "#30363d",
+        }
+    return {
+        "header_bg": "#ffffff",
+        "header_border": "#d0d7de",
+        "header_shadow": "0 2px 10px rgba(0,0,0,0.08)",
+        "title_fg": "#111827",
+        "subtitle_fg": "#374151",
+        "note_bg": "#e8f1fc",
+        "note_border": "#1d4ed8",
+        "note_fg": "#1e3a5f",
+        "step_done_bg": "#dbeafe",
+        "step_done_fg": "#1e40af",
+        "step_done_border": "#60a5fa",
+        "step_active_bg": "#1d4ed8",
+        "step_active_fg": "#ffffff",
+        "step_active_border": "#1e40af",
+        "step_idle_bg": "#f3f4f6",
+        "step_idle_fg": "#374151",
+        "step_idle_border": "#d1d5db",
+    }
 
 
 def _badge_html(text, bg, fg="#ffffff"):
@@ -71,7 +124,7 @@ def _severity_badge_html(severity):
     for token, color in SEVERITY_COLORS.items():
         if token in key:
             return _badge_html(severity, color)
-    return _badge_html(severity or "unknown", "#5c6675")
+    return _badge_html(severity or "unknown", "#4b5563")
 
 
 def _finding_status_badge_html(status):
@@ -79,29 +132,30 @@ def _finding_status_badge_html(status):
     if key == "confirmed":
         return _badge_html("confirmed", "#0f766e")
     if key == "suspected":
-        return _badge_html("suspected", "#a16207")
-    return _badge_html(status or "unknown", "#5c6675")
+        return _badge_html("suspected", "#854d0e")
+    return _badge_html(status or "unknown", "#4b5563")
 
 
 def _render_step_progress(active_index):
+    pal = _theme_palette()
     items = []
     for idx, name in enumerate(FLOW_STEPS):
         if idx < active_index:
             style = (
-                "background:rgba(47,129,247,0.16);color:#2f81f7;"
-                "border:1px solid rgba(47,129,247,0.45);"
+                f"background:{pal['step_done_bg']};color:{pal['step_done_fg']};"
+                f"border:1px solid {pal['step_done_border']};"
             )
             prefix = f"{idx + 1}. "
         elif idx == active_index:
             style = (
-                "background:#2f81f7;color:#ffffff;"
-                "border:1px solid #2f81f7;font-weight:700;"
+                f"background:{pal['step_active_bg']};color:{pal['step_active_fg']};"
+                f"border:1px solid {pal['step_active_border']};font-weight:700;"
             )
             prefix = f"{idx + 1}. "
         else:
             style = (
-                "background:rgba(128,128,128,0.08);color:var(--text-color);"
-                "opacity:0.65;border:1px solid rgba(128,128,128,0.28);"
+                f"background:{pal['step_idle_bg']};color:{pal['step_idle_fg']};"
+                f"border:1px solid {pal['step_idle_border']};"
             )
             prefix = f"{idx + 1}. "
         items.append(
@@ -118,25 +172,7 @@ def _render_step_progress(active_index):
 
 
 def _inject_ui_theme():
-    theme_type = "light"
-    try:
-        detected = getattr(getattr(st.context, "theme", None), "type", None)
-        if detected in ("light", "dark"):
-            theme_type = detected
-    except Exception:
-        theme_type = "light"
-
-    if theme_type == "dark":
-        header_bg = "#0e1117"
-        header_border = "#30363d"
-        header_shadow = "0 2px 10px rgba(0,0,0,0.45)"
-        note_text = "#c9d1d9"
-    else:
-        header_bg = "#ffffff"
-        header_border = "#d0d7de"
-        header_shadow = "0 2px 10px rgba(0,0,0,0.08)"
-        note_text = "#24292f"
-
+    pal = _theme_palette()
     st.markdown(
         f"""
         <style>
@@ -149,13 +185,13 @@ def _inject_ui_theme():
         h2 {{ font-size: 1.35rem !important; margin-top: 1.5rem; margin-bottom: 0.5rem; }}
         p, li, .stCaption, label {{ font-size: 0.96rem; line-height: 1.5; }}
         .niko-note {{
-            background: rgba(47,129,247,0.10);
-            border: 1px solid rgba(47,129,247,0.35);
+            background: {pal['note_bg']};
+            border: 1px solid {pal['note_border']};
             border-radius: 8px;
             padding: 10px 14px;
             margin: 8px 0 12px 0;
-            color: {note_text};
-            font-size: 0.92rem;
+            color: {pal['note_fg']};
+            font-size: 0.94rem;
         }}
         .st-key-niko_sticky_header {{
             position: fixed;
@@ -163,12 +199,32 @@ def _inject_ui_theme():
             left: 0;
             right: 0;
             z-index: 999;
-            background-color: {header_bg} !important;
-            border-bottom: 1px solid {header_border};
+            background-color: {pal['header_bg']} !important;
+            border-bottom: 1px solid {pal['header_border']};
             padding: 0.55rem 2.25rem 0.65rem 2.25rem;
-            box-shadow: {header_shadow};
+            box-shadow: {pal['header_shadow']};
         }}
-        .st-key-niko_sticky_header [data-testid="stCaptionContainer"] {{
+        .st-key-niko_sticky_header [data-testid="stHorizontalBlock"] {{
+            justify-content: flex-start !important;
+            align-items: center !important;
+            gap: 0.75rem !important;
+        }}
+        .st-key-niko_sticky_header [data-testid="column"]:first-child {{
+            flex: 0 0 76px !important;
+            min-width: 76px !important;
+            max-width: 76px !important;
+        }}
+        .st-key-niko_sticky_header [data-testid="column"]:last-child {{
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+        }}
+        .st-key-niko_sticky_header h1 {{
+            color: {pal['title_fg']} !important;
+        }}
+        .st-key-niko_sticky_header [data-testid="stCaptionContainer"],
+        .st-key-niko_sticky_header [data-testid="stCaptionContainer"] p {{
+            color: {pal['subtitle_fg']} !important;
+            opacity: 1 !important;
             margin-bottom: 0 !important;
         }}
         </style>
@@ -713,7 +769,7 @@ if guided_case:
     label_badge = (
         _badge_html(testing["label"], AI_ADVICE_COLOR)
         if testing.get("label") == "AI advice, not tested"
-        else _badge_html(testing.get("label", ""), "#1f6feb")
+        else _badge_html(testing.get("label", ""), "#1d4ed8")
     )
     st.markdown(status_badge + label_badge, unsafe_allow_html=True)
     st.caption(testing["label"])
