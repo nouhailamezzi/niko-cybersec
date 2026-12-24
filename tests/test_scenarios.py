@@ -314,3 +314,32 @@ def test_incident_runner_uses_custom_snapshot_order_gap(tmp_path: Path) -> None:
 
     strategy_b = _strategy_map(report)["B"]
     assert strategy_b["metrics"]["orders_lost"] == 3
+
+
+def test_two_scenario_runs_execute_side_by_side_with_isolated_outputs(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _run_one(name: str, out_name: str, sb_name: str) -> tuple[str, Path]:
+        out_path = tmp_path / out_name
+        sb_path = tmp_path / sb_name
+        run_scenario(
+            name,
+            sandbox_dir=sb_path,
+            out_path=out_path,
+            hmac_key=TEST_HMAC_KEY,
+        )
+        return name, out_path
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(_run_one, "default", "run1/report.json", "run1/sandbox")
+        f2 = pool.submit(_run_one, "c_manifest_missing", "run2/report.json", "run2/sandbox")
+        _, path1 = f1.result(timeout=60)
+        _, path2 = f2.result(timeout=60)
+
+    assert path1 != path2
+    report1 = json.loads(path1.read_text(encoding="utf-8"))
+    report2 = json.loads(path2.read_text(encoding="utf-8"))
+    assert report1["scenario"] == "default"
+    assert _strategy_map(report1)["C"]["decision"] == "GO"
+    assert report2["scenario"] == "c_manifest_missing"
+    assert _strategy_map(report2)["C"]["decision"] == "UNCERTAIN"

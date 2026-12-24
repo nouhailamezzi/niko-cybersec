@@ -732,3 +732,18 @@ def test_human_approval_button_does_not_shadow_report_source(monkeypatch):
             approvals_path.unlink(missing_ok=True)
         else:
             approvals_path.write_bytes(prior_bytes)
+
+
+def test_demo_banner_and_session_run_lock_are_enforced(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    test_app = AppTest.from_file(str(ROOT / "dashboard" / "app.py")).run(timeout=30)
+    assert any(
+        "simulated incident in a sandbox" in item.value.lower()
+        for item in test_app.markdown
+    )
+
+    test_app.session_state["niko_run_in_progress"] = True
+    test_app = _show_existing_dashboard(test_app)
+    run_btn = next(b for b in test_app.button if b.label == "Run incident")
+    assert run_btn.disabled is True
+    assert any("already in progress" in item.value.lower() for item in test_app.info)
