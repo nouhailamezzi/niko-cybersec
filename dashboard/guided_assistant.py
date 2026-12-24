@@ -60,6 +60,21 @@ class GuidedAssistantError(ValueError):
     """Raised when user input or a Gemini response fails safe validation."""
 
 
+def _get_secret(name: str, default: str | None = None) -> str | None:
+    value = os.getenv(name)
+    if value:
+        return value
+    try:
+        import streamlit as st
+
+        secret_val = st.secrets.get(name)
+        if isinstance(secret_val, str) and secret_val.strip():
+            return secret_val.strip()
+    except Exception:
+        pass
+    return default
+
+
 def redact_sensitive_text(value: str) -> str:
     """Mask common credentials and email addresses without logging the originals."""
     masked = _PRIVATE_KEY_BLOCK.sub("[REDACTED_PRIVATE_KEY]", value)
@@ -340,14 +355,14 @@ def validate_diagnosis(value: Any, redacted_input: str) -> dict[str, Any]:
 def diagnose_problem(problem_text: str) -> tuple[dict[str, Any] | None, str | None]:
     """Ask Gemini for a validated diagnosis, returning safe user-facing errors."""
     redacted_input = prepare_user_text(problem_text)
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = _get_secret("GEMINI_API_KEY")
     if not api_key:
         return None, "Gemini is unavailable because GEMINI_API_KEY is not configured."
 
     try:
         from google import genai
 
-        model = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
+        model = _get_secret("GEMINI_MODEL", DEFAULT_MODEL) or DEFAULT_MODEL
         client = genai.Client(api_key=api_key)
         schema = json.loads(DIAGNOSIS_SCHEMA_PATH.read_text(encoding="utf-8"))
         prompt = (
@@ -582,7 +597,7 @@ def generate_approved_guide(
     """Generate a schema-validated checklist only after a recorded user approval."""
     if not approval.get("approved") or not approval.get("justification"):
         return None, "Approve an option with a justification before requesting a guide."
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = _get_secret("GEMINI_API_KEY")
     if not api_key:
         return None, "Gemini is unavailable; the approved guide could not be generated."
 
@@ -594,7 +609,7 @@ def generate_approved_guide(
             for option in case["diagnosis"]["solutions"]
             if option["id"] == approval["option_id"]
         )
-        model = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
+        model = _get_secret("GEMINI_MODEL", DEFAULT_MODEL) or DEFAULT_MODEL
         client = genai.Client(api_key=api_key)
         schema = json.loads(GUIDE_SCHEMA_PATH.read_text(encoding="utf-8"))
         context = {
@@ -674,14 +689,14 @@ def answer_chat(
         redacted_question = prepare_user_text(question, limit=MAX_CHAT_CHARS)
     except GuidedAssistantError as exc:
         return None, str(exc)
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = _get_secret("GEMINI_API_KEY")
     if not api_key:
         return None, "Gemini chat is unavailable because GEMINI_API_KEY is not configured."
 
     try:
         from google import genai
 
-        model = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
+        model = _get_secret("GEMINI_MODEL", DEFAULT_MODEL) or DEFAULT_MODEL
         client = genai.Client(api_key=api_key)
         schema = json.loads(CHAT_SCHEMA_PATH.read_text(encoding="utf-8"))
         context = {

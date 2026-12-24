@@ -1,6 +1,7 @@
 """NIKO recovery decision dashboard."""
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -258,6 +259,19 @@ def scenario_names():
         "c_policy_disabled",
         "c_manifest_missing",
     ]
+def _subprocess_env_with_secrets():
+    env = os.environ.copy()
+    for name in ("GEMINI_API_KEY", "GEMINI_MODEL"):
+        if not env.get(name):
+            try:
+                value = st.secrets.get(name)
+                if isinstance(value, str) and value.strip():
+                    env[name] = value.strip()
+            except Exception:
+                pass
+    return env
+
+
 def save_approval(report, decision, note="", report_path=None):
     normalized_decision = decision.strip().lower()
     if normalized_decision not in {"approve", "reject"}:
@@ -530,8 +544,9 @@ with st.container(key="niko_sticky_header"):
             "remain authoritative."
         )
 st.markdown(
-    "<div class='niko-note'><strong>Sandbox notice:</strong> "
-    "NIKO tests on its own practice shop, never on your real system.</div>",
+    "<div class='niko-note'><strong>Demo notice:</strong> "
+    "Demo, simulated incident in a sandbox. NIKO tests on its own practice shop, "
+    "never on your real system.</div>",
     unsafe_allow_html=True,
 )
 _active_case = st.session_state.get("guided_case")
@@ -1053,7 +1068,10 @@ with st.sidebar.expander("Existing fixed-strategy controls", expanded=False):
         "Slow legacy demo mode",
         disabled=treatment != "legacy",
     )
-    if st.button("Run incident", type="primary", width="stretch"):
+    run_locked = bool(st.session_state.get("niko_run_in_progress"))
+    if run_locked:
+        st.info("A recovery run is already in progress for this session.")
+    if st.button("Run incident", type="primary", width="stretch", disabled=run_locked):
         incident_input = {
             "title": title,
             "description": description,
@@ -1067,6 +1085,7 @@ with st.sidebar.expander("Existing fixed-strategy controls", expanded=False):
         except ValueError as exc:
             st.error(str(exc))
         else:
+            st.session_state["niko_run_in_progress"] = True
             run_dir = Path(tempfile.mkdtemp(prefix="niko-dashboard-"))
             incident_path = run_dir / "incident.json"
             output_path = run_dir / "report.json"
@@ -1091,14 +1110,21 @@ with st.sidebar.expander("Existing fixed-strategy controls", expanded=False):
             ]
             if slow_demo:
                 command.append("--slow")
+            spinner_msg = (
+                "Running slow demo simulation in isolated sandbox (~40 seconds)..."
+                if slow_demo
+                else "Running recovery simulation and checks in isolated sandbox..."
+            )
             try:
-                result = subprocess.run(
-                    command,
-                    cwd=ROOT,
-                    capture_output=True,
-                    text=True,
-                    timeout=120,
-                )
+                with st.spinner(spinner_msg):
+                    result = subprocess.run(
+                        command,
+                        cwd=ROOT,
+                        env=_subprocess_env_with_secrets(),
+                        capture_output=True,
+                        text=True,
+                        timeout=120,
+                    )
                 if result.returncode:
                     st.error(
                         "Backend run failed: "
@@ -1110,6 +1136,8 @@ with st.sidebar.expander("Existing fixed-strategy controls", expanded=False):
                     st.rerun()
             except Exception as exc:
                 st.error(f"Could not run backend CLI: {exc}")
+            finally:
+                st.session_state["niko_run_in_progress"] = False
 st.caption(f"Report source: `{source}`" + (f" · latest report unavailable ({load_error})" if load_error else ""))
 st.warning("GO means the configured checks passed. A human makes the final decision.")
 strategies = report.get("strategies", [])
