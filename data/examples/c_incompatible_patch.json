@@ -1,0 +1,8 @@
+{
+  "title": "Incompatible dependency patch",
+  "description": "The fixed dependency version breaks service health.",
+  "faults": ["incompatible_patch"],
+  "missing_orders_in_old_snapshot": 15,
+  "rto_seconds": 60,
+  "rpo_seconds": 300
+}

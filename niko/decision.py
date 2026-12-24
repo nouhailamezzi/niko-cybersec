@@ -1,15 +1,17 @@
-"""Deterministic recovery decision engine (pure functions, no I/O, no AI)."""
+"""Deterministic recovery decision engine (no AI)."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from niko.config import CRITICAL_CHECK_IDS, REQUIRED_CHECK_IDS
+from niko.constraints import enabled_check_ids, load_constraints
 
 
 def evaluate_strategy_decision(
     checks: list[dict[str, Any]],
-    required_check_ids: tuple[str, ...] = REQUIRED_CHECK_IDS,
+    required_check_ids: tuple[str, ...] | None = None,
+    *,
+    constraint_definitions: list[dict[str, Any]] | None = None,
 ) -> tuple[str, list[str]]:
     """Apply SPEC decision rules to a list of check dicts.
 
@@ -19,13 +21,22 @@ def evaluate_strategy_decision(
     3. else any non-critical "fail" => RESTRICTED
     4. else GO
     """
+    definitions = constraint_definitions if constraint_definitions is not None else load_constraints()
+    active_required_ids = (
+        required_check_ids
+        if required_check_ids is not None
+        else enabled_check_ids(definitions)
+    )
+    critical_check_ids = {
+        definition["id"] for definition in definitions if definition["critical"]
+    }
     by_id: dict[str, dict[str, Any]] = {}
     for chk in checks:
         check_id = str(chk.get("id", ""))
         if check_id:
             by_id[check_id] = chk
 
-    missing_ids = [cid for cid in required_check_ids if cid not in by_id]
+    missing_ids = [cid for cid in active_required_ids if cid not in by_id]
     error_ids = [
         str(chk["id"])
         for chk in checks
@@ -43,7 +54,7 @@ def evaluate_strategy_decision(
     for chk in checks:
         cid = str(chk["id"])
         status = str(chk["status"])
-        is_critical = bool(chk.get("critical", cid in CRITICAL_CHECK_IDS))
+        is_critical = bool(chk.get("critical", cid in critical_check_ids))
         if status == "fail":
             if is_critical:
                 critical_failed.append(cid)

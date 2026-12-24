@@ -12,6 +12,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from niko.config import ADVISORIES_PATH, POLICY_BASELINE_PATH
+from niko.constraints import load_constraints
 from niko.integrity import compute_order_hmac, load_and_verify_manifest
 from niko.shop.app import create_app
 from niko.shop.db import fetch_orders, fetch_policies
@@ -137,6 +138,8 @@ def check_patch_present(
     findings: list[dict[str, Any]] = []
     checked_versions: dict[str, str] = {}
     for adv in advisories:
+        if str(adv.get("ecosystem", "pypi")).strip().lower() != "pypi":
+            continue
         pkg = str(adv.get("package", "")).strip().lower()
         if not pkg:
             continue
@@ -473,6 +476,7 @@ def run_all_checks(
     rpo_seconds: float,
     advisories_path: Path = ADVISORIES_PATH,
     policy_baseline_path: Path = POLICY_BASELINE_PATH,
+    constraints: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Run all 7 SPEC checks against a strategy execution workspace."""
     manifest_check, manifest_data = check_manifest_available(execution.manifest_path, hmac_key)
@@ -501,7 +505,7 @@ def run_all_checks(
         manifest_ok=manifest_data is not None,
     )
 
-    checks = [
+    generated_checks = [
         health_check,
         patch_check,
         tx_check,
@@ -510,4 +514,17 @@ def run_all_checks(
         rto_check,
         rpo_check,
     ]
+    definitions = constraints if constraints is not None else load_constraints()
+    definitions_by_id = {definition["id"]: definition for definition in definitions}
+    checks_by_id = {check["id"]: check for check in generated_checks}
+    if set(definitions_by_id) != set(checks_by_id):
+        raise ValueError("Constraints must define every implemented check exactly once")
+
+    checks: list[dict[str, Any]] = []
+    for check in generated_checks:
+        definition = definitions_by_id[check["id"]]
+        if not definition["enabled"]:
+            continue
+        check["critical"] = definition["critical"]
+        checks.append(check)
     return checks, metrics

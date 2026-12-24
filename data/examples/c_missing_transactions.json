@@ -1,0 +1,8 @@
+{
+  "title": "Recent transactions missing",
+  "description": "Journal replay drops recent confirmed orders.",
+  "faults": ["missing_transactions"],
+  "missing_orders_in_old_snapshot": 15,
+  "rto_seconds": 60,
+  "rpo_seconds": 300
+}

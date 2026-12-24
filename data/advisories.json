@@ -1,10 +1,44 @@
 [
   {
     "id": "NIKO-FAKE-2026-0001",
+    "ecosystem": "pypi",
+    "synthetic": true,
     "package": "vulnerable-lib",
     "vulnerable_versions": ["1.0.0", "1.0.1", "1.1.0"],
     "fixed_version": "1.2.1",
+    "safe_older_version": "0.9.9",
     "severity": "critical",
     "summary": "Simulated remote code execution flaw in vulnerable-lib prior to 1.2.1 (synthetic hackathon advisory)."
+  },
+  {
+    "id": "NIKO-FAKE-2026-0002",
+    "ecosystem": "pypi",
+    "synthetic": true,
+    "package": "unsafe-utils",
+    "vulnerable_versions": ["0.5.0"],
+    "fixed_version": "0.5.2",
+    "safe_older_version": "0.4.4",
+    "severity": "high",
+    "summary": "Synthetic demo advisory: unsafe-utils 0.5.0 mishandles input validation."
+  },
+  {
+    "id": "NIKO-FAKE-2026-0003",
+    "ecosystem": "npm",
+    "synthetic": true,
+    "package": "checkout-ui",
+    "vulnerable_versions": ["1.0.0"],
+    "fixed_version": "1.0.2",
+    "severity": "high",
+    "summary": "Synthetic demo advisory: checkout-ui 1.0.0 has an unsafe template expansion."
+  },
+  {
+    "id": "NIKO-FAKE-2026-0004",
+    "ecosystem": "npm",
+    "synthetic": true,
+    "package": "sandbox-parser",
+    "vulnerable_versions": ["0.8.0"],
+    "fixed_version": "0.8.3",
+    "severity": "moderate",
+    "summary": "Synthetic demo advisory: sandbox-parser 0.8.0 permits an unsafe recursive input."
   }
 ]

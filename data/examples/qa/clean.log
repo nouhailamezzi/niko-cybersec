@@ -1,0 +1,4 @@
+2026-01-20T09:00:00Z INFO startup complete, health check passed
+2026-01-20T09:01:00Z INFO GET /health 200 OK
+2026-01-20T09:02:00Z INFO POST /orders 201 Created
+2026-01-20T09:03:00Z INFO 0 failed login attempts; database integrity check passed

@@ -1,36 +1,80 @@
-# Demo script (target: under 3 minutes, excluding setup)
+# NIKO CyberSec Demo Script (Target: 2:30 max)
 
-## Windows preparation
+All terminal outputs, decisions, and UI labels match the actual app on `feature/final`. Do not claim live Gemini testing unless you actually run it with your own local key. Never show an API key on screen.
 
-From the repository root in PowerShell, install dependencies, run the tests, and make a slow default CLI run:
+---
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\run_demo.ps1
-```
+## One-Page PowerShell Prep Checklist (Off-Camera)
 
-In a second PowerShell window, start the dashboard:
+1. **Pre-run the default scenario** so `reports/latest.json` exists and the fixed-strategy dashboard is not empty:
+   ```powershell
+   Set-Location "<path-to-repo>"
+   .\.venv\Scripts\python.exe -m niko.cli run --scenario default --out reports/latest.json --sandbox-dir sandbox/demo
+   ```
+   Expected line: `Scenario 'default' complete (A=NO-GO, B=NO-GO, C=GO; recommended=C).`
 
-```powershell
-.\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
-```
+2. **Optional: enter a fresh Gemini key safely (hidden input, current session only):**
+   ```powershell
+   $secure = Read-Host "Enter GEMINI_API_KEY" -AsSecureString
+   $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+   try {
+       $env:GEMINI_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+   } finally {
+       [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+       Remove-Variable secure, bstr -ErrorAction SilentlyContinue
+   }
+   ```
+   Never echo `$env:GEMINI_API_KEY`, never create a `.env` file, and never commit a key.
 
-Open the local Streamlit URL it prints. For CLI-only reproduction, run:
+3. **Start the dashboard** in PowerShell (keep font size readable at 1080p):
+   ```powershell
+   .\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
+   ```
 
-```powershell
-.\.venv\Scripts\python.exe -m niko.cli run --scenario default --out reports/latest.json --slow
-.\.venv\Scripts\python.exe -m niko.cli run --scenario c_manifest_missing --out reports/latest.json
-```
+4. **Have ready in a file picker:** `data/examples/qa/failed-logins.log` and `data/examples/qa/vulnerable/requirements.txt`.
 
-## Walkthrough
+5. **Confirm clean state:** no personal paths, emails, tokens, or browser bookmarks visible.
 
-**0:00–0:20 · Problem and boundary** — “A service being up is not enough. NIKO checks security, confirmed orders, and access policy before recommending recovery.” Clarify that the incident is simulated and confined to the local sandbox; recovery actions and checks operate on sandbox files for real.
+---
 
-**0:20–1:30 · Default recovery** — In the dashboard, choose `default`, turn on **Slow demo mode**, and click **Run scenario**. The requested sleeps add about 3 seconds to A, 12 to B, and 25 to C (40 seconds total); the measured durations also include real local recovery work. Point out that the report labels these durations as simulated-delay mode.
+## Second-by-Second Script (0:00 to 2:30)
 
-**1:30–1:55 · Decisions and human approval** — Explain A's vulnerable lockfile and B's missing orders/policy issue; both are NO-GO. C restores the data, replays the journal, patches the lockfile, restores baseline policies, and passes its configured checks. Choose Approve or Reject and save the human decision. This records the operator's choice locally; it does not cut over a production service.
+### 0:00-0:20 (20s) - The Problem
+- **Screen:** `NIKO Guided Security Assistant` (top of dashboard).
+- **Click:** None yet; keep the landing screen visible.
+- **Say:** "After an outage or ransomware event, a green health check is not enough. Restoring the wrong backup can bring back a vulnerable library, drop recent confirmed orders, or leave admin access policies disabled. NIKO tests recovery options on its own local practice shop before a human decides."
 
-**1:55–2:20 · Missing evidence** — Select `c_manifest_missing`, turn slow mode off, and run it. C becomes UNCERTAIN because its trusted manifest is unavailable. Explain that missing evidence is not treated as a pass and no strategy is recommended.
+### 0:20-0:55 (35s) - Default Scenario: A & B Look Healthy, Both NO-GO; C is GO
+- **Screen:** Scroll to **Open existing fixed-strategy dashboard** and check the box.
+- **Click:** Select Quick example **Default recovery**, Treatment **Fixed strategies A/B/C**, and show the loaded `reports/latest.json` (or click **Run incident**).
+- **Show:**
+  - Strategy **A** (Restore latest snapshot): `/health` passes, yet decision is **`NO-GO`** because `patch_present` failed (`vulnerable-lib==1.0.0`).
+  - Strategy **B** (Patch + restore old snapshot): `/health` passes, yet decision is **`NO-GO`** because `transactions_intact`, `policies_conformant`, and `rpo_met` failed.
+  - Strategy **C** (Verified recovery): all 7 checks pass -> **`GO`**.
+- **Say:** "Notice the health-check-only baseline problem: both A and B pass `/health`, so a naive check says they are up. NIKO's deterministic rules mark both NO-GO because of a vulnerable pin, missing orders, and policy drift. Strategy C passes every check and earns GO."
 
-**2:20–2:45 · Close** — “The incident is simulated; the restores, replay, patching, and checks are real within the sandbox. GO is not a guarantee, and the human remains responsible for the recovery decision.”
+### 0:55-1:20 (25s) - The UNCERTAIN Case (`c_manifest_missing`)
+- **Click:** In the sidebar **Existing fixed-strategy controls**, select Quick example **Trusted manifest missing**, keep Treatment **Fixed strategies A/B/C**, click **Run incident**.
+- **Show:** Strategy **C** badge turns **`UNCERTAIN`**, with `manifest_available` and `transactions_intact` in `ERROR`, and **No GO strategy is recommended by this report**.
+- **Say:** "When the trusted HMAC manifest is missing, NIKO does not guess GO or NO-GO. It returns UNCERTAIN because required integrity evidence is unavailable."
 
-The schedule is a presentation target, not a runtime benchmark. The fixed slow-mode waits total about 40 seconds; actual execution time varies with the computer.
+### 1:20-1:45 (25s) - New Feature Highlights: Problem Detector & Guided Assistant
+- **Click:** Uncheck or scroll back up to **1. INPUT** in the Guided Security Assistant.
+- **Action:** Type *"Checkout returned 503 after restart; check logs and dependencies."*, upload `data/examples/qa/failed-logins.log` and `data/examples/qa/vulnerable/requirements.txt`, click **Detect problems**.
+- **Show:**
+  - `repeated failed logins` (`failed-logins.log:1`, High, suspected) and the dependency finding (`requirements.txt:2`, source `OSV` / `data/advisories.json` labeled **Demo data**).
+  - The **Not checked** list.
+  - Note: if `GEMINI_API_KEY` is unset, clicking **Analyze selected findings** shows the safe missing-key message without crashing.
+- **Say:** "NIKO also scans uploaded logs and manifests read-only, up to 1 MB each, never executing them. Secrets and emails are masked before Gemini sees anything, AI causes stay labeled unconfirmed, and evidenced faults are tested with the deterministic rules planner on our local practice shop."
+
+### 1:45-2:10 (25s) - Human Approval & Runbook Download
+- **Click:** Switch back to the default `GO` report in **Open existing fixed-strategy dashboard**, scroll to **Human approval**.
+- **Action:**
+  - Click **Save human decision** with an empty note to show it is blocked until a justification is entered.
+  - Enter *"Verified all 7 checks and rollback steps."* and click **Save human decision** (saves to `reports/approvals.json`).
+  - Click **Download decision report** and **Download recovery runbook**.
+- **Say:** "A human stays in charge. NIKO requires a written justification before saving approval with the report hash and timestamp, and exports a Markdown decision report and recovery runbook."
+
+### 2:10-2:30 (20s) - Close & Honest Boundary
+- **Screen:** Show the approval confirmation and downloaded report/runbook.
+- **Say:** "Everything runs locally on a practice mini-shop with synthetic advisories and injected faults—never on a real system. Restores, journal replay, patching, integrity checks, and policy checks execute for real inside the sandbox. AI proposes; deterministic checks verify; humans decide and apply the guide."

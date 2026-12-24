@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
-from niko.config import CRITICAL_CHECK_IDS, REQUIRED_CHECK_IDS
+from niko.constraints import load_constraints
 from niko.decision import choose_recommended_strategy, evaluate_strategy_decision
+
+_CONSTRAINTS = load_constraints()
+REQUIRED_CHECK_IDS = tuple(
+    definition["id"] for definition in _CONSTRAINTS if definition["enabled"]
+)
+CRITICAL_CHECK_IDS = frozenset(
+    definition["id"] for definition in _CONSTRAINTS if definition["critical"]
+)
 
 
 def _all_passing_checks() -> list[dict]:

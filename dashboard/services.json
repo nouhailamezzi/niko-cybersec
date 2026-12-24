@@ -1,0 +1,49 @@
+{
+  "catalog": {
+    "check_ids": [
+      "service_health",
+      "patch_present",
+      "transactions_intact",
+      "manifest_available",
+      "policies_conformant"
+    ],
+    "blocking_check_ids": [
+      "service_health",
+      "patch_present",
+      "manifest_available"
+    ],
+    "policy_endpoint": "/orders"
+  },
+  "checkout": {
+    "check_ids": [
+      "service_health",
+      "patch_present",
+      "transactions_intact",
+      "manifest_available",
+      "policies_conformant"
+    ],
+    "blocking_check_ids": [
+      "service_health",
+      "patch_present",
+      "transactions_intact",
+      "manifest_available"
+    ],
+    "policy_endpoint": "/orders"
+  },
+  "admin_export": {
+    "check_ids": [
+      "service_health",
+      "patch_present",
+      "transactions_intact",
+      "manifest_available",
+      "policies_conformant"
+    ],
+    "blocking_check_ids": [
+      "service_health",
+      "patch_present",
+      "manifest_available",
+      "policies_conformant"
+    ],
+    "policy_endpoint": "/admin/export"
+  }
+}

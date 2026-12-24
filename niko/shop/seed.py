@@ -20,6 +20,7 @@ from niko.shop.db import init_db, insert_orders, replace_policies
 
 NUM_CONFIRMED_ORDERS = 120
 OLD_SNAPSHOT_CUTOFF = 105
+DEFAULT_MISSING_ORDERS_IN_OLD_SNAPSHOT = NUM_CONFIRMED_ORDERS - OLD_SNAPSHOT_CUTOFF
 ORDER_INTERVAL_SECONDS = 30
 BASE_TIMESTAMP = datetime(2026, 12, 20, 8, 0, 0, tzinfo=timezone.utc)
 
@@ -28,7 +29,15 @@ LOCKFILE_VULNERABLE = (
     "fastapi==0.115.0\n"
     "pydantic==2.9.0\n"
     "vulnerable-lib==1.0.0\n"
+    "httpx==0.27.0\n"
+    "starlette==0.41.0\n"
+    "uvicorn==0.30.0\n"
+    "typing-extensions==4.12.0\n"
+    "safe-utils==2.4.0\n"
+    "unsafe-utils==0.5.0\n"
+    "shop-core==1.3.2\n"
 )
+INCOMPATIBLE_VULNERABLE_LIB_VERSION = "9.9.9-broken"
 
 CUSTOMERS = (
     "alice.martin",
@@ -142,11 +151,21 @@ def seed_sandbox(
     hmac_key: str | None = None,
     policy_baseline_path: Path = POLICY_BASELINE_PATH,
     clean: bool = True,
+    missing_orders_in_old_snapshot: int = DEFAULT_MISSING_ORDERS_IN_OLD_SNAPSHOT,
 ) -> SandboxLayout:
     """Create a fresh seeded sandbox with live DB, snapshots, journal, and trusted manifest."""
     layout = get_sandbox_layout(sandbox_dir)
     key = get_hmac_key(hmac_key)
     policies = load_policy_baseline(policy_baseline_path)
+    if (
+        isinstance(missing_orders_in_old_snapshot, bool)
+        or not isinstance(missing_orders_in_old_snapshot, int)
+        or not 0 <= missing_orders_in_old_snapshot <= NUM_CONFIRMED_ORDERS
+    ):
+        raise ValueError(
+            "missing_orders_in_old_snapshot must be an integer from 0 to "
+            f"{NUM_CONFIRMED_ORDERS}."
+        )
 
     if clean and layout.root.exists():
         # Safety check: only delete strictly inside sandbox_dir itself (never parent dirs)
@@ -173,11 +192,16 @@ def seed_sandbox(
     confirmed_orders, non_confirmed_orders = generate_orders()
     all_orders = confirmed_orders + non_confirmed_orders
 
-    cutoff_ts = confirmed_orders[OLD_SNAPSHOT_CUTOFF - 1]["created_at"]
+    retained_orders = NUM_CONFIRMED_ORDERS - missing_orders_in_old_snapshot
+    cutoff_ts = (
+        confirmed_orders[retained_orders - 1]["created_at"]
+        if retained_orders
+        else (BASE_TIMESTAMP - timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    )
     old_snapshot_orders = [o for o in all_orders if o["created_at"] <= cutoff_ts]
     journal_orders = [o for o in all_orders if o["created_at"] > cutoff_ts]
 
-    # Populate old snapshot (misses recent 15 confirmed orders)
+    # Populate old snapshot with the configured recent-order gap.
     _populate_db(layout.snapshot_old_db, old_snapshot_orders, policies)
     layout.snapshot_old_lockfile.write_text(LOCKFILE_VULNERABLE, encoding="utf-8")
 

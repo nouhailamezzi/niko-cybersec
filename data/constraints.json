@@ -1,0 +1,9 @@
+[
+  {"id": "service_health", "critical": true, "enabled": true},
+  {"id": "patch_present", "critical": true, "enabled": true},
+  {"id": "transactions_intact", "critical": true, "enabled": true},
+  {"id": "policies_conformant", "critical": true, "enabled": true},
+  {"id": "manifest_available", "critical": true, "enabled": true},
+  {"id": "rto_met", "critical": false, "enabled": true},
+  {"id": "rpo_met", "critical": false, "enabled": true}
+]

@@ -86,6 +86,37 @@ def test_patch_present_pass_fail_error(tmp_path: Path) -> None:
     assert no_adv["status"] == "error"
 
 
+def test_patch_present_ignores_advisories_for_other_lockfile_ecosystems(
+    tmp_path: Path,
+) -> None:
+    advisories = tmp_path / "advisories.json"
+    advisories.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "PYPI-1",
+                    "ecosystem": "pypi",
+                    "package": "vulnerable-lib",
+                    "vulnerable_versions": ["1.0.0"],
+                    "fixed_version": "1.2.1",
+                },
+                {
+                    "id": "NPM-1",
+                    "ecosystem": "npm",
+                    "package": "checkout-ui",
+                    "vulnerable_versions": ["1.0.0"],
+                    "fixed_version": "1.0.2",
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    lockfile = tmp_path / "requirements.lock"
+    lockfile.write_text("vulnerable-lib==1.2.1\n", encoding="utf-8")
+
+    assert check_patch_present(lockfile, advisories)["status"] == "pass"
+
+
 def test_manifest_available_pass_and_errors(tmp_path: Path) -> None:
     layout = seed_sandbox(sandbox_dir=tmp_path / "sandbox", hmac_key=TEST_HMAC_KEY)
     chk, data = check_manifest_available(layout.manifest_path, TEST_HMAC_KEY)

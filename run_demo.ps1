@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
 
@@ -14,20 +14,22 @@ if (-not (Test-Path $python)) {
     }
 }
 
-& $python -m pip install -r requirements.txt
+& $python -m pip install -r requirements.txt 2>&1
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& $python -m pip install -r dashboard/requirements.txt
+& $python -m pip install -r dashboard/requirements.txt 2>&1
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& $python -m pytest -v
+& $python -m pytest -v 2>&1
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& $python -m niko.cli run --scenario default --out reports/latest.json --slow
+$sandbox = Join-Path $root "sandbox\run-demo"
+$report = Join-Path $root "reports\latest.json"
+& $python -m niko.cli run --scenario default --out $report --sandbox-dir $sandbox --slow 2>&1
 exit $LASTEXITCODE

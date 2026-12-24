@@ -20,6 +20,31 @@
       "minLength": 1,
       "description": "Scenario name executed to produce this report."
     },
+    "incident": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "description", "faults", "rto_seconds", "rpo_seconds"],
+      "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 80},
+        "description": {"type": "string", "maxLength": 500},
+        "faults": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "vulnerable_restore",
+              "missing_transactions",
+              "policy_disabled",
+              "manifest_missing",
+              "incompatible_patch"
+            ]
+          }
+        },
+        "rto_seconds": {"type": "number", "exclusiveMinimum": 0},
+        "rpo_seconds": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
     "generated_at": {
       "type": "string",
       "format": "date-time",
@@ -40,6 +65,33 @@
       "enum": ["real", "simulated_delay"],
       "description": "Whether durations use measured execution time alone or include demo delays."
     },
+    "restore_points": {
+      "$ref": "#/$defs/restorePoints"
+    },
+    "version_options": {
+      "$ref": "#/$defs/versionOptions"
+    },
+    "sbom": {
+      "$ref": "#/$defs/sbom"
+    },
+    "impact": {
+      "$ref": "#/$defs/impact"
+    },
+    "continuity": {
+      "$ref": "#/$defs/continuity"
+    },
+    "blindspot": {
+      "$ref": "#/$defs/blindspot"
+    },
+    "authorization_tests": {
+      "$ref": "#/$defs/authorizationTests"
+    },
+    "constraints": {
+      "$ref": "#/$defs/constraints"
+    },
+    "rollback_plan": {
+      "$ref": "#/$defs/rollbackPlan"
+    },
     "strategies": {
       "type": "array",
       "minItems": 1,
@@ -55,9 +107,333 @@
       "type": "boolean",
       "const": true,
       "description": "Always true: GO only means configured checks passed; a human decides."
+    },
+    "repair_rounds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Number of bounded planner repair rounds performed."
     }
   },
   "$defs": {
+    "constraintItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "critical", "enabled"],
+      "properties": {
+        "id": {"$ref": "#/$defs/checkId"},
+        "critical": {"type": "boolean"},
+        "enabled": {"type": "boolean"}
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "items"],
+      "properties": {
+        "source": {"type": "string", "minLength": 1},
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/constraintItem"}
+        }
+      }
+    },
+    "rollbackPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["for", "steps"],
+      "properties": {
+        "for": {"type": "string", "minLength": 1},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "authorizationTestItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpoint",
+        "role",
+        "expected_status",
+        "actual_status",
+        "status"
+      ],
+      "properties": {
+        "endpoint": {"type": "string", "minLength": 1},
+        "role": {"type": "string", "minLength": 1},
+        "expected_status": {"type": "integer", "minimum": 100, "maximum": 599},
+        "actual_status": {"type": "integer", "minimum": 100, "maximum": 599},
+        "status": {"type": "string", "enum": ["pass", "fail"]}
+      }
+    },
+    "authorizationTests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "summary"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/authorizationTestItem"}
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "passed", "failed"],
+          "properties": {
+            "total": {"type": "integer", "minimum": 0},
+            "passed": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0}
+          }
+        }
+      }
+    },
+    "blindspot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observed_not_declared", "declared_not_observed", "spof"],
+      "properties": {
+        "observed_not_declared": {"type": "array", "items": {"type": "string"}},
+        "declared_not_observed": {"type": "array", "items": {"type": "string"}},
+        "spof": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "continuityService": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "status", "required_checks", "failed_checks", "reason"],
+      "properties": {
+        "service": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "enum": ["fully", "degraded", "not_at_all"]},
+        "required_checks": {"type": "array", "items": {"type": "string"}},
+        "failed_checks": {"type": "array", "items": {"type": "string"}},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
+    "continuityStrategy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strategy", "services"],
+      "properties": {
+        "strategy": {"type": "string", "minLength": 1},
+        "services": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/continuityService"}
+        }
+      }
+    },
+    "continuity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "strategies"],
+      "properties": {
+        "source": {"type": "string", "minLength": 1},
+        "strategies": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/continuityStrategy"}
+        }
+      }
+    },
+    "impactNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "label", "status"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {
+          "type": "string",
+          "enum": ["service", "database", "dependency", "policy", "business_activity"]
+        },
+        "label": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "enum": ["pass", "fail", "error"]}
+      }
+    },
+    "impactEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "type"],
+      "properties": {
+        "from": {"type": "string", "minLength": 1},
+        "to": {"type": "string", "minLength": 1},
+        "type": {"type": "string", "enum": ["requires", "serves", "authorizes"]}
+      }
+    },
+    "impactFailure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["failed", "affected", "business_impact"],
+      "properties": {
+        "failed": {"type": "string", "minLength": 1},
+        "affected": {"type": "array", "items": {"type": "string"}},
+        "business_impact": {"type": "string", "minLength": 1}
+      }
+    },
+    "impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes", "edges", "failures", "spof"],
+      "properties": {
+        "nodes": {"type": "array", "items": {"$ref": "#/$defs/impactNode"}},
+        "edges": {"type": "array", "items": {"$ref": "#/$defs/impactEdge"}},
+        "failures": {"type": "array", "items": {"$ref": "#/$defs/impactFailure"}},
+        "spof": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "sbomComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "ecosystem",
+        "purl",
+        "vulnerable",
+        "advisory_id",
+        "fixed_version"
+      ],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "ecosystem": {"type": "string", "enum": ["pypi", "npm"]},
+        "purl": {"type": "string", "pattern": "^pkg:(pypi|npm)/"},
+        "vulnerable": {"type": "boolean"},
+        "advisory_id": {"type": ["string", "null"]},
+        "fixed_version": {"type": ["string", "null"]}
+      }
+    },
+    "sbom": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "ecosystems", "components", "summary", "cyclonedx"],
+      "properties": {
+        "format": {"type": "string", "const": "CycloneDX-1.5"},
+        "ecosystems": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "enum": ["pypi", "npm"]}
+        },
+        "components": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/sbomComponent"}
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "vulnerable"],
+          "properties": {
+            "total": {"type": "integer", "minimum": 0},
+            "vulnerable": {"type": "integer", "minimum": 0}
+          }
+        },
+        "cyclonedx": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["bomFormat", "specVersion", "version", "components"],
+          "properties": {
+            "bomFormat": {"type": "string", "const": "CycloneDX"},
+            "specVersion": {"type": "string", "const": "1.5"},
+            "version": {"type": "integer", "const": 1},
+            "components": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "name", "version", "purl", "properties"],
+                "properties": {
+                  "type": {"type": "string", "const": "library"},
+                  "name": {"type": "string", "minLength": 1},
+                  "version": {"type": "string", "minLength": 1},
+                  "purl": {"type": "string", "pattern": "^pkg:(pypi|npm)/"},
+                  "properties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["name", "value"],
+                      "properties": {
+                        "name": {"type": "string", "minLength": 1},
+                        "value": {"type": "string"}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "versionOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "version", "service_health", "patch_present", "detail"],
+      "properties": {
+        "kind": {"type": "string", "enum": ["roll_forward", "downgrade"]},
+        "version": {"type": "string", "minLength": 1},
+        "service_health": {"$ref": "#/$defs/checkStatus"},
+        "patch_present": {"$ref": "#/$defs/checkStatus"},
+        "detail": {"type": "string"}
+      }
+    },
+    "versionOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["package", "current", "options", "recommended", "reason"],
+      "properties": {
+        "package": {"type": "string", "minLength": 1},
+        "current": {"type": "string", "minLength": 1},
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"$ref": "#/$defs/versionOption"}
+        },
+        "recommended": {"type": ["string", "null"], "enum": ["roll_forward", "downgrade", null]},
+        "reason": {"type": "string"}
+      }
+    },
+    "restorePointCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status"],
+      "properties": {
+        "id": {"$ref": "#/$defs/checkId"},
+        "status": {"$ref": "#/$defs/checkStatus"}
+      }
+    },
+    "restorePoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "age_minutes", "clean", "checks", "selected", "reason"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "age_minutes": {"type": "number", "minimum": 0},
+        "clean": {"type": "boolean"},
+        "checks": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/restorePointCheck"}
+        },
+        "selected": {"type": "boolean"},
+        "reason": {"type": "string"}
+      }
+    },
+    "restorePoints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["retention_minutes", "items", "selected_id", "warning"],
+      "properties": {
+        "retention_minutes": {"type": "number", "minimum": 0},
+        "items": {
+          "type": "array",
+          "minItems": 4,
+          "items": {"$ref": "#/$defs/restorePoint"}
+        },
+        "selected_id": {"type": ["string", "null"]},
+        "warning": {"type": ["string", "null"]}
+      }
+    },
     "decision": {
       "type": "string",
       "enum": ["GO", "NO-GO", "RESTRICTED", "UNCERTAIN"]
@@ -161,6 +537,49 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "source": {
+          "type": "string",
+          "enum": ["ai", "rules", "cache"]
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["action", "params"],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "restore_snapshot",
+                  "replay_journal",
+                  "patch_dependency",
+                  "restore_policies"
+                ]
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "step_log": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["action", "result", "seconds"],
+            "properties": {
+              "action": {"type": "string", "minLength": 1},
+              "result": {"type": "string"},
+              "seconds": {"type": "number", "minimum": 0}
+            }
           }
         }
       }

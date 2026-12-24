@@ -1,0 +1,8 @@
+{
+  "title": "Admin policy disabled",
+  "description": "Recovery leaves the admin export access policy disabled.",
+  "faults": ["policy_disabled"],
+  "missing_orders_in_old_snapshot": 15,
+  "rto_seconds": 60,
+  "rpo_seconds": 300
+}

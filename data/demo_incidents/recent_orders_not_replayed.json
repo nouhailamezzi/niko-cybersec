@@ -1,0 +1,11 @@
+{
+  "title": "Recent confirmed orders missing after replay",
+  "description": "The recovery journal replay is incomplete and the checkout access policy must also be verified before reopening.",
+  "faults": [
+    "missing_transactions",
+    "policy_disabled"
+  ],
+  "rto_seconds": 60,
+  "rpo_seconds": 300,
+  "missing_orders_in_old_snapshot": 15
+}
