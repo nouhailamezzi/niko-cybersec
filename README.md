@@ -1,66 +1,190 @@
 # NIKO CyberSec Recovery Readiness
 
-NIKO is a local recovery-readiness demo. It runs recovery strategies in a sandbox, checks evidence beyond service health, and reports deterministic `GO`, `NO-GO`, `RESTRICTED`, or `UNCERTAIN` results. A human makes the final decision.
+**Recover with proof, not just with a green light.**
 
-## Run locally on Windows
+Live demo: `<add URL after deployment>`
 
-Python 3.11 or newer is required. From the repository root in PowerShell, create the virtual environment if needed, install backend and dashboard dependencies, run the tests, and run the slow default scenario:
+## What it is
+
+After an incident, NIKO executes candidate recovery plans in an isolated local sandbox and verifies security, data integrity, and access policies before a recovery is recommended. Deterministic fixed rules evaluate seven checks and decide `GO`, `RESTRICTED`, `NO-GO`, or `UNCERTAIN`. AI only helps understand the incident, propose bounded plans from a fixed action library, and explain evidence-bound results—it never decides `GO` or `NO-GO`. A human reviews the evidence and must provide a written justification to approve.
+
+## Pipeline
+
+```mermaid
+flowchart TD
+    subgraph S1["1 - Input"]
+        A["Incident description<br/>text, faults, RTO and RPO"] --> B["Validation<br/>fixed fault list, text is a label"]
+    end
+    subgraph S2["2 - Sandbox"]
+        C["Sandbox seeded<br/>shop, orders, manifest, snapshots, journal"] --> D["Incident applied<br/>database corrupted, faults injected"]
+    end
+    subgraph S3["3 - Recovery plans"]
+        E["Plans proposed<br/>A, B, C or AI and rules planner"] --> F["Plans executed<br/>measured time and step log"]
+    end
+    subgraph S4["4 - Verification"]
+        G["Seven checks per plan<br/>health, patch, orders, policies,<br/>manifest, time, data loss"] --> H{"Fixed rules<br/>no AI"}
+    end
+    subgraph S5["5 - Decision"]
+        I["GO"]
+        J["RESTRICTED"]
+        K["NO-GO"]
+        L["UNCERTAIN"]
+    end
+    subgraph S6["6 - Final report"]
+        M["Report<br/>decision, evidence, SBOM, restore points,<br/>version options, impact graph"] --> N["AI explanation<br/>evidence only, template fallback"]
+        N --> O["Human approval<br/>justification and report hash"]
+        O --> P["Downloads<br/>decision report and runbook"]
+    end
+
+    B --> C
+    D --> E
+    F --> G
+    H -->|all pass| I
+    H -->|minor fail| J
+    H -->|critical fail| K
+    H -->|missing evidence| L
+    I --> M
+    J --> M
+    K --> M
+    L --> M
+
+    classDef input fill:#dbeafe,stroke:#2563eb,color:#111
+    classDef sandbox fill:#ede9fe,stroke:#7c3aed,color:#111
+    classDef plan fill:#ffedd5,stroke:#ea580c,color:#111
+    classDef check fill:#ccfbf1,stroke:#0d9488,color:#111
+    classDef rule fill:#fef9c3,stroke:#ca8a04,color:#111
+    classDef go fill:#bbf7d0,stroke:#16a34a,color:#111
+    classDef restricted fill:#fde68a,stroke:#d97706,color:#111
+    classDef nogo fill:#fecaca,stroke:#dc2626,color:#111
+    classDef uncertain fill:#e5e7eb,stroke:#6b7280,color:#111
+    classDef report fill:#cffafe,stroke:#0891b2,color:#111
+    classDef ai fill:#fbcfe8,stroke:#db2777,color:#111
+    classDef human fill:#e0e7ff,stroke:#4f46e5,color:#111
+
+    class A,B input
+    class C,D sandbox
+    class E,F plan
+    class G check
+    class H rule
+    class I go
+    class J restricted
+    class K nogo
+    class L uncertain
+    class M,P report
+    class N ai
+    class O human
+
+    style S1 fill:#f0f7ff,stroke:#2563eb
+    style S2 fill:#f7f5ff,stroke:#7c3aed
+    style S3 fill:#fff7ed,stroke:#ea580c
+    style S4 fill:#f0fdfa,stroke:#0d9488
+    style S5 fill:#fafafa,stroke:#6b7280
+    style S6 fill:#ecfeff,stroke:#0891b2
+```
+
+Legend: blue input, purple sandbox, orange plans, teal checks, yellow fixed rules, green/amber/red/gray decisions, pink AI, indigo human.
+
+## Features
+
+| Function | What it does | Where |
+|---|---|---|
+| Guided Security Assistant | Step-by-step intake, redaction, schema-validated Gemini diagnosis, `--planner rules` sandbox test for evidenced faults, approval-gated guide/chat, and Markdown report | Main screen (`dashboard/app.py`, `dashboard/guided_assistant.py`) |
+| Problem detector | Read-only bounded scan (up to 1 MB/file) of logs, `requirements.txt`, and `package-lock.json` against fixed log rules, OSV, and `data/advisories.json` | **Detect problems** (`dashboard/problem_detector.py`) |
+| Incident input & quick examples | Validates title, description (label only), RTO/RPO, old-snapshot order gap, and fixed fault list; pre-fills from 6 scenario examples | **Open existing fixed-strategy dashboard** sidebar (`niko/incident_spec.py`) |
+| Named scenarios | Runs 6 reproducible scenarios (`default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, `c_manifest_missing`) | `python -m niko.cli list-scenarios`, `run --scenario ...` |
+| Fixed fault list | Injects validated faults (`vulnerable_restore`, `missing_transactions`, `policy_disabled`, `manifest_missing`, `incompatible_patch`) inside sandbox | **Faults to simulate** / `--incident` (`niko/incident_damage.py`) |
+| AI planner & rules planner | Proposes recovery plans from 4 fixed actions (`restore_snapshot`, `replay_journal`, `patch_dependency`, `restore_policies`); `rules` fallback if AI is unavailable/invalid | **Treatment** (`--planner ai` / `--planner rules`) |
+| Plan execution & timings | Executes each plan in its own isolated sandbox copy and records wall-clock step timings and results | `niko/executor.py`, strategy cards & step log |
+| Seven checks | Evaluates `service_health`, `patch_present`, `transactions_intact`, `policies_conformant`, `manifest_available`, `rto_met`, and `rpo_met` | `niko/checks.py`, strategy check tables |
+| Fixed decision rules | Deterministically computes `GO`, `RESTRICTED`, `NO-GO`, or `UNCERTAIN` and selects the fastest `GO` strategy | `niko/decision.py`, strategy badges |
+| Restore points | Inspects seeded snapshots (`snapshot_latest`, `snapshot_old`) and their checks; selects newest clean eligible point | **Restore points** (`niko/restore_points.py`) |
+| Version options | Tests roll-forward (`1.2.1`) and downgrade (`0.9.9`) dependency patches in isolated sandbox copies | **Version options** (`niko/version_options.py`) |
+| Software bill of materials | Builds a CycloneDX 1.5 inventory for pinned Python and sample npm lockfiles matched against `data/advisories.json` | **Software bill of materials** (`niko/sbom.py`) |
+| Impact graph | Interactive dependency graph with local failure simulation (`Simulate failure of...`) | **Recovery dependency path** (`niko/impact.py`) |
+| BlindSpot-lite (AST drift) | Statically compares third-party imports in `niko/shop/` against the pinned lockfile | Report `blindspot` (`niko/blindspot.py`) |
+| Authorization tests | Calls protected endpoints as each configured role against `data/authz_expected.json` (informational) | Report `authorization_tests` (`niko/authorization.py`) |
+| Continuity view | Derives business-service reopen status from check results (informational only) | **Continuity · derived** (`niko/continuity.py`) |
+| Constraints & rollback plan | Loads check criticality from `data/constraints.json` and generates rollback steps for the recommended strategy | Report `constraints` & `rollback_plan` (`niko/constraints.py`) |
+| Gemini explanations | Evidence-constrained 2-sentence explanation of a strategy report with deterministic template fallback | Strategy cards (`dashboard/explainer.py`) |
+| Human approval | Requires a written justification and saves decision, timestamp, and report `SHA-256` to `reports/approvals.json` | **Human approval** (`dashboard/app.py`) |
+| Decision report download | Exports the full report (decisions, checks, planner steps, SBOM, restore points, impact) as Markdown | **Download decision report** (`niko/report_export.py`) |
+| Recovery runbook download | Generates a human-reviewed recovery runbook (or evidence-limits notice when no `GO` strategy exists) | **Download recovery runbook** (`niko/runbook.py`) |
+| Slow demo mode | Adds ~3s (A), ~12s (B), and ~25s (C) simulated delays for legacy strategies only | **Slow legacy demo mode** / `cli run --slow` |
+
+## Run it
+
+Python 3.11 or newer is required.
+
+### Windows (PowerShell)
+
+Automated setup, full test suite, and slow default scenario:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run_demo.ps1
 ```
 
-To run a scenario directly or list available scenarios:
+Manual setup and commands:
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r dashboard/requirements.txt
+.\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m niko.cli list-scenarios
 .\.venv\Scripts\python.exe -m niko.cli run --scenario default --out reports/latest.json
-.\.venv\Scripts\python.exe -m niko.cli run --scenario default --out reports/latest.json --slow
-.\.venv\Scripts\python.exe -m niko.cli run --incident data/examples/c_vulnerable_restore.json --planner rules --out reports/latest.json
-```
-
-Start the dashboard from the repository root:
-
-```powershell
+.\.venv\Scripts\python.exe -m niko.cli run --incident data/examples/c_vulnerable_restore.json --planner rules --out reports/vuln-rules.json
 .\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
 ```
 
-The dashboard opens on a guided troubleshooting flow: describe a problem and optionally import logs; there is no need to paste them. The **Detect problems** step also accepts `requirements.txt` and `package-lock.json`. It scans supported log files in full (up to 1 MB each) for repeated failed logins, admin requests, server errors, and database-corruption indicators. It checks exact dependency versions against OSV and always compares them with `data/advisories.json`; synthetic matches are labeled **Demo data**. OSV query results are expanded through the vulnerability detail endpoint for summary, severity, and fixed version. Missing OSV fields are shown as `unknown`, and the interface identifies both checked sources. Dependency names and versions, plus the OSV advisory IDs returned by OSV, are sent in queries; uploaded file contents are never sent. Unsupported formats, unpinned versions, invalid files, and checks not performed are listed explicitly. The user selects findings before analysis; when nothing is detected or selected, the status remains `UNCERTAIN` and no sandbox test runs. Findings are combined with the problem description, masked for common passwords, keys, bearer tokens, private-key blocks, and email addresses, and only then sent to Gemini. Gemini returns schema-validated likely causes, evidence, missing information, read-only checks, and two or three high-level options. Causes stay labeled **AI suspicion, not confirmed**. When a cause maps to an evidenced fixed fault, NIKO tests the fault in the local practice-shop sandbox with the deterministic rules planner (`--planner rules`) and displays the resulting checks and fixed-rule decision; otherwise options are labeled **AI advice, not tested** and the status is `UNCERTAIN`. The AI does not choose a tested recommendation or change decisions.
+Optional `GEMINI_API_KEY` (never commit a key or create a `.env` file):
 
-The user must select an option and provide a justification before the checklist or Gemini chat becomes available. The chat is limited to the current findings, test results, approval, and approved guide. AI text is never executed. A downloadable security report includes redacted input, findings, options, testing, approval, guide, and conversation. If Gemini is not configured or returns an error, the app reports that clearly and the existing fixed-strategy dashboard remains available under **Open existing fixed-strategy dashboard**.
+```powershell
+$secure = Read-Host "Enter GEMINI_API_KEY" -AsSecureString
+$env:GEMINI_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+```
 
-The existing dashboard supports the six named scenarios, fixed-list faults, recovery objectives, treatment selection, and report/runbook downloads. Quick examples fill the incident form. **Slow legacy demo mode** is available only for fixed strategies A, B, and C; it passes `--slow` to add about 3, 12, and 25 seconds, respectively. Without it, there are no added sleeps.
+### Linux and macOS (bash / zsh)
 
-## What is real and what is simulated
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r dashboard/requirements.txt
+.venv/bin/python -m pytest -q
+.venv/bin/python -m niko.cli list-scenarios
+.venv/bin/python -m niko.cli run --scenario default --out reports/latest.json
+.venv/bin/python -m niko.cli run --incident data/examples/c_vulnerable_restore.json --planner rules --out reports/vuln-rules.json
+.venv/bin/python -m streamlit run dashboard/app.py
+```
 
-Guided input is untrusted text used to form hypotheses; it is not executed. Only validated fixed fault identifiers affect the simulation. The simulation changes only local sandbox files; no malware runs and no external or customer system is accessed. Recovery operations execute for real on local sandbox copies: snapshots are restored, the JSONL transaction journal is replayed, lockfiles are patched using the project's synthetic advisory data, and access policies are restored. Health, transaction-integrity, manifest, and other configured checks are executed against those copies, and fixed decision rules evaluate their results. In AI-planner treatment, AI proposes plans using only the fixed recovery-action library; each plan runs in its own sandbox copy and is judged by the existing checks and fixed rules. The rules planner is the fallback when AI is unavailable or returns invalid output. AI never decides GO or NO-GO.
+Optional `GEMINI_API_KEY` (read hidden from prompt, current shell only):
 
-The application and its demo data are local. Advisory examples, restore-point ages, injected faults, and the sample npm inventory are synthetic; the npm sample is analyzed, not installed. Strategy decisions are deterministic. `GO` means only that configured checks passed, not that a real production recovery is safe.
+```bash
+read -s -p "Enter GEMINI_API_KEY: " GEMINI_API_KEY && export GEMINI_API_KEY && echo
+```
 
-## Dashboard and report
+For **Streamlit Community Cloud** deployment settings and secrets configuration, see [docs/DEPLOY.md](docs/DEPLOY.md).
 
-The dashboard includes:
+## What is simulated and what is real
 
-- A restore-point selector for inspecting each seeded point and its checks; the algorithm selects the newest eligible clean point.
-- A version advisor that tests roll-forward and downgrade options in isolated sandbox copies.
-- A CycloneDX 1.5 inventory for the pinned Python and sample npm dependencies, matched against synthetic advisories.
-- An impact graph with local failure simulation, plus derived business-service continuity.
-- AST-based dependency drift and informational authorization-test results.
-- Read-only problem detection for imported logs and dependency manifests, with selected findings, source/line details, OSV/local advisory provenance, and explicit limits on what was checked.
-- A required human approval justification, saved with the report hash and timestamp.
-- Guided troubleshooting with schema-validated diagnosis, deterministic `--planner rules` sandbox testing on the local practice shop when a supported fault is evidenced, approval-gated human-applied guide/chat, and a redacted security report.
-- AI planner, deterministic rules planner, or the legacy fixed strategies A/B/C. Planner reports include their validated steps, provenance, rationale, and measured step timings.
-- Optional evidence-constrained Gemini explanations. Without a configured `GEMINI_API_KEY`, or when the service is unavailable, the deterministic template is used. Live Gemini diagnosis and chat output have not been tested with a real key.
-- Markdown decision-report and recovery-runbook downloads.
+- **Simulated:** Incident corruption (replacing the local sandbox SQLite file with corrupt bytes), injected faults, restore-point ages, synthetic advisories in `data/advisories.json`, the sample npm inventory (`data/sample-package-lock.json` is analyzed, not installed), and optional `--slow` delays.
+- **Real in the local sandbox:** Snapshot file restores, JSONL transaction-journal replay, lockfile patching, baseline access-policy restoration, FastAPI `/health` checks, HMAC-SHA256 manifest verification, plan execution, and deterministic rule evaluation (`GO`, `RESTRICTED`, `NO-GO`, `UNCERTAIN`).
+- **Decision boundary:** `GO` means only that the configured checks passed on the local practice-shop sandbox—it is not a production safety guarantee, and NIKO never touches a live or customer system.
 
-Optional report sections remain optional in the schema so older reports continue to validate. See [SPEC_V2.md](SPEC_V2.md) for the shapes.
+## Limits and roadmap
 
-## Scenarios and limits
+- **Current limits:** Models one practice mini-shop and one recovery ecosystem (Python/SQLite); faults and recovery actions come from fixed lists; free-text descriptions and AI outputs are never executed; live Gemini calls were not run in the automated test suite without a configured key.
+- **Roadmap (not implemented):**
+  - Full multi-ecosystem vulnerability scanning beyond the local demo lockfiles and synthetic advisories.
+  - Additional recovery ecosystems and infrastructure adapters behind explicit human approval gates.
+  - Expanded dependency and service-continuity modeling across multi-service topologies.
 
-The scenarios are `default`, `c_incompatible_patch`, `c_vulnerable_restore`, `c_missing_transactions`, `c_policy_disabled`, and `c_manifest_missing`. The default outcomes are A `NO-GO`, B `NO-GO`, and C `GO`. In `c_manifest_missing`, C is `UNCERTAIN` because trusted evidence is unavailable. The demo models one mini-shop and does not connect to production infrastructure.
+## Documentation and verification
 
-See the [Business Impact Analysis](docs/BIA.md), [Judge Q&A](docs/JUDGE_QA.md), and [Guided Assistant Q&A](docs/JUDGE_QA_AI.md) for the demo service mapping, thresholds, evidence, and limitations.
-
-Synthetic detector inputs are available in [data/examples/](data/examples): `detector-auth.log`, `detector-service.log`, `requirements.txt`, and `package-lock.json`. The dependency examples are not installed or executed.
-
-`NIKO_HMAC_KEY` may be set locally. When unset, the deterministic demo-only fallback documented in [DECISIONS.md](DECISIONS.md) is used; it is not a production secret. Never commit an API key.
+- [Business Impact Analysis](docs/BIA.md)
+- [Judge Q&A](docs/JUDGE_QA.md) and [Guided Assistant Q&A](docs/JUDGE_QA_AI.md)
+- [Streamlit Community Cloud Deploy Guide](docs/DEPLOY.md)
+- **Observed test suite:** `.\.venv\Scripts\python.exe -m pytest -q` → **233 passed** (0 failed).
+- **Observed CLI scenario outcomes:**
+  - `default`: `A=NO-GO, B=NO-GO, C=GO; recommended=C`
+  - `c_manifest_missing`: `A=NO-GO, B=NO-GO, C=UNCERTAIN; recommended=None`
+  - `c_vulnerable_restore` with `--planner rules`: `P1=GO; recommended=P1`
